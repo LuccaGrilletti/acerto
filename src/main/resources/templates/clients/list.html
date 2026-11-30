@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Clientes</title>
+</head>
+<body>
+    <h1>Clientes</h1>
+
+    <p th:if="${message}" th:text="${message}"></p>
+
+    <a th:href="@{/admin/clients/new}">Novo cliente</a>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Nome</th>
+                <th>Telefone</th>
+                <th>Status</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="client : ${clients}">
+                <td th:text="${client.name}">Nome</td>
+                <td th:text="${client.phone}">Telefone</td>
+                <td th:text="${client.active} ? 'Ativo' : 'Inativo'">Status</td>
+                <td>
+                    <a th:href="@{/admin/clients/{id}/edit(id=${client.id})}">Editar</a>
+                    <form th:if="${client.active}"
+                          th:action="@{/admin/clients/{id}/deactivate(id=${client.id})}" method="post">
+                        <button type="submit">Desativar</button>
+                    </form>
+                    <form th:unless="${client.active}"
+                          th:action="@{/admin/clients/{id}/activate(id=${client.id})}" method="post">
+                        <button type="submit">Reativar</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(clients)}">
+                <td colspan="4">Nenhum cliente cadastrado.</td>
+            </tr>
+        </tbody>
+    </table>
+</body>
+</html>

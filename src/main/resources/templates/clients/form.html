@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${clientId} ? 'Editar cliente' : 'Novo cliente'">Cliente</title>
+</head>
+<body>
+    <h1 th:text="${clientId} ? 'Editar cliente' : 'Novo cliente'">Cliente</h1>
+
+    <form th:action="${clientId} ? @{/admin/clients/{id}(id=${clientId})} : @{/admin/clients}"
+          th:object="${form}" method="post">
+        <label>Nome
+            <input type="text" th:field="*{name}">
+        </label>
+        <p th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+
+        <label>Telefone
+            <input type="text" th:field="*{phone}">
+        </label>
+        <p th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></p>
+
+        <button type="submit">Salvar</button>
+        <a th:href="@{/admin/clients}">Cancelar</a>
+    </form>
+</body>
+</html>
