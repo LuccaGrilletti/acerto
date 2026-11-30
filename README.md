@@ -62,7 +62,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] `Client` entity with domain invariants
 - [x] Architecture decision records (0001 to 0004)
 - [x] Unit tests for `Client`
-- [ ] Client repository, service and CRUD screens
+- [x] Client repository, service and CRUD screens (admin, with unit and integration tests)
 - [ ] Menu and orders (immutable once created)
 - [ ] Client account ledger and balance calculation
 - [ ] Authentication and authorization (ADMIN / CLIENT roles)
@@ -82,6 +82,8 @@ docker compose up -d
 ```
 
 On Windows PowerShell, use `.\mvnw.cmd spring-boot:run`.
+
+To run the tests, use `./mvnw test` (or `.\mvnw.cmd test`). Docker must be running: the integration tests start a throwaway PostgreSQL with Testcontainers, separate from the compose database.
 
 The compose file exposes Postgres on host port **5433** (to avoid clashing with a local Postgres on 5432). Flyway applies the migrations on startup.
 
