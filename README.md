@@ -33,6 +33,7 @@ Design decisions:
 - **Payments are decoupled from orders.** A payment reduces the client's overall balance instead of settling a specific order, which matches how payments actually happen. "Pay on the spot" is a charge and a payment appended together.
 - **The account is an append-only ledger.** Entries are never edited or deleted; mistakes are fixed with adjustment or reversal entries, keeping an auditable trail. The rest of the system talks to it through an interface ([ADR-0001](docs/adr/0001-client-account-as-append-only-ledger.md)).
 - **Prices are snapshotted** in each order item, so changing the menu never rewrites history.
+- **Menus are built from a dish catalog.** Each offering (a dish on a day) is sold either from fixed P/G stock or by pre-order until a configurable deadline (default 23:59 of the previous day). Menus are drafts until published ([ADR-0005](docs/adr/0005-weekly-menu-sale-modes.md)).
 - **Clients with history are deactivated, not removed.**
 
 ## Architecture
@@ -54,6 +55,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 | [0002](docs/adr/0002-jpa-entity-as-domain-model.md) | JPA entity as the domain model |
 | [0003](docs/adr/0003-session-based-authentication.md) | Session-based authentication with Spring Security |
 | [0004](docs/adr/0004-derived-account-balance.md) | Derived account balance, decoupled from orders |
+| [0005](docs/adr/0005-weekly-menu-sale-modes.md) | Weekly menu built from a dish catalog, with stock and pre-order offerings |
 
 ## Current state
 
@@ -63,10 +65,12 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Architecture decision records (0001 to 0004)
 - [x] Unit tests for `Client`
 - [x] Client repository, service and CRUD screens (admin, with unit and integration tests)
-- [ ] Menu and orders (immutable once created)
+- [x] Dish catalog: price per size and allowed modifiers (admin screens, with unit and integration tests)
+- [x] Weekly menu: offerings per day, stock or pre-order, draft and publish (admin screens, with unit and integration tests)
+- [ ] Orders (immutable once created, price snapshot, stock checked against offerings)
 - [ ] Client account ledger and balance calculation
 - [ ] Authentication and authorization (ADMIN / CLIENT roles)
-- [ ] Admin screens: menu, clients with balance, orders, payments
+- [ ] Admin screens: clients with balance, orders, payments
 - [ ] Customer screens: order history and open balance
 - [ ] PIX payments via API (QR code and webhook, with signature verification and idempotency)
 - [ ] Deployment (planned: AWS Lightsail with Docker Compose, daily `pg_dump` backups to S3)
@@ -86,6 +90,10 @@ On Windows PowerShell, use `.\mvnw.cmd spring-boot:run`.
 To run the tests, use `./mvnw test` (or `.\mvnw.cmd test`). Docker must be running: the integration tests start a throwaway PostgreSQL with Testcontainers, separate from the compose database.
 
 The compose file exposes Postgres on host port **5433** (to avoid clashing with a local Postgres on 5432). Flyway applies the migrations on startup.
+
+Admin screens so far: `/admin/clients`, `/admin/dishes` and `/admin/menus`. Until authentication is built, log in with the user `user` and the password Spring Security prints in the startup log.
+
+The pre-order deadline is configured in `application.yaml` under `acerto.menu.pre-order` (`days-before`, `closing-time`).
 
 ## Data and privacy
 
