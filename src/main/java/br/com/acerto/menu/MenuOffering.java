@@ -1,10 +1,12 @@
 package br.com.acerto.menu;
 
+import br.com.acerto.shared.Money;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -51,6 +53,14 @@ public class MenuOffering {
     @Column(name = "order_deadline")
     private LocalDateTime orderDeadline;
 
+    /** Promotional price of P for this day only; null uses the dish price. */
+    @Column(name = "promo_price_small", precision = 10, scale = 2)
+    private BigDecimal promoPriceSmall;
+
+    /** Promotional price of G for this day only; null uses the dish price. */
+    @Column(name = "promo_price_large", precision = 10, scale = 2)
+    private BigDecimal promoPriceLarge;
+
     private MenuOffering(WeeklyMenu weeklyMenu, LocalDate date, Dish dish, SaleMode saleMode,
                          Integer smallQuantity, Integer largeQuantity, LocalDateTime orderDeadline) {
         this.weeklyMenu = weeklyMenu;
@@ -74,6 +84,27 @@ public class MenuOffering {
             throw new MenuRuleException(MenuRule.DEADLINE_AFTER_DAY);
         }
         return new MenuOffering(menu, date, dish, SaleMode.PRE_ORDER, null, null, orderDeadline);
+    }
+
+    /** The price charged for a size on this day: the promotional price if set, else the dish price. */
+    public BigDecimal priceFor(MealSize size) {
+        BigDecimal promo = promoPriceFor(size);
+        return promo != null ? promo : dish.priceFor(size);
+    }
+
+    /** The promotional price of a size, or null when there is none. */
+    public BigDecimal promoPriceFor(MealSize size) {
+        return size == MealSize.SMALL ? promoPriceSmall : promoPriceLarge;
+    }
+
+    public boolean hasPromotion() {
+        return promoPriceSmall != null || promoPriceLarge != null;
+    }
+
+    /** Sets or clears (null) the promotional prices; allowed on published menus too (ADR-0009). */
+    void setPromotionalPrices(BigDecimal small, BigDecimal large) {
+        this.promoPriceSmall = small == null ? null : Money.requirePositive(small, "Promotional price P");
+        this.promoPriceLarge = large == null ? null : Money.requirePositive(large, "Promotional price G");
     }
 
     /** Orders can only be placed on offerings of a published menu. */

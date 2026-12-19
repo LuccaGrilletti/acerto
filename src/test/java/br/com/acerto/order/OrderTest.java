@@ -219,4 +219,25 @@ class OrderTest {
         assertThrows(IllegalArgumentException.class,
                 () -> OrderCancellation.of(unpaid, "Erro", null, UUID.randomUUID(), NOW));
     }
+
+    @Test
+    @DisplayName("An item sold at a promotional price keeps both the charged and the full price")
+    void itemSnapshotsPromotionalPrice() {
+        WeeklyMenu menu = WeeklyMenu.startingOn(MONDAY.plusWeeks(1));
+        MenuOffering offering = menu.addStockOffering(MONDAY.plusWeeks(1), nhoque, 5, 5);
+        UUID id = UUID.randomUUID();
+        ReflectionTestUtils.setField(offering, "id", id);
+        menu.publish();
+        menu.setPromotionalPrices(id, null, new BigDecimal("15"));
+
+        OrderItem promo = OrderItem.of(offering, MealSize.LARGE, Set.of(), 2);
+        OrderItem regular = OrderItem.of(offering, MealSize.SMALL, Set.of(), 1);
+
+        assertTrue(promo.isPromotional());
+        assertEquals(new BigDecimal("15.00"), promo.getUnitPrice());
+        assertEquals(new BigDecimal("25.50"), promo.getListPrice());
+        assertEquals(new BigDecimal("30.00"), promo.getSubtotal());
+        assertFalse(regular.isPromotional());
+        assertNull(regular.getListPrice());
+    }
 }

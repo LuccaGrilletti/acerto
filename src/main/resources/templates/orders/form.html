@@ -51,7 +51,7 @@
                                 <option th:each="size : ${sizes}"
                                         th:value="|${a.offering.id}:${size}|"
                                         th:disabled="${a.remaining(size) != null and a.remaining(size) == 0}"
-                                        th:text="|${a.offering.dish.name} ${size.label} — R$ ${#numbers.formatDecimal(a.offering.dish.priceFor(size), 1, 'POINT', 2, 'COMMA')}${a.remaining(size) != null ? ' (restam ' + a.remaining(size) + ')' : ' (encomenda)'}|">
+                                        th:text="|${a.offering.dish.name} ${size.label} — R$ ${#numbers.formatDecimal(a.offering.priceFor(size), 1, 'POINT', 2, 'COMMA')}${a.offering.promoPriceFor(size) != null ? ' promoção' : ''}${a.remaining(size) != null ? ' (restam ' + a.remaining(size) + ')' : ' (encomenda)'}|">
                                     Nhoque G
                                 </option>
                             </th:block>

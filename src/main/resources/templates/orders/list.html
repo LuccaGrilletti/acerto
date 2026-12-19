@@ -48,6 +48,9 @@
                         <li th:each="item : ${order.items}">
                             <span th:text="|${item.quantity}x ${item.dishName} ${item.size.label}|">1x Nhoque G</span>
                             <span th:each="option : ${item.options}" th:text="|(${option.label})|">(Sem feijão)</span>
+                            <span th:if="${item.promotional}"
+                                  th:text="|(promoção: R$ ${#numbers.formatDecimal(item.unitPrice, 1, 'POINT', 2, 'COMMA')} em vez de R$ ${#numbers.formatDecimal(item.listPrice, 1, 'POINT', 2, 'COMMA')})|">
+                                (promoção)</span>
                         </li>
                     </ul>
                 </td>

@@ -26,9 +26,24 @@
                       th:text="|(encomendas até ${#temporals.format(offering.orderDeadline, 'dd/MM HH:mm')})|">
                     (encomendas até 20/12 23:59)
                 </span>
+                <span th:if="${offering.hasPromotion()}">
+                    &middot; Promoção:
+                    <span th:if="${offering.promoPriceSmall}"
+                          th:text="|P R$ ${#numbers.formatDecimal(offering.promoPriceSmall, 1, 'POINT', 2, 'COMMA')}|">P</span>
+                    <span th:if="${offering.promoPriceLarge}"
+                          th:text="|G R$ ${#numbers.formatDecimal(offering.promoPriceLarge, 1, 'POINT', 2, 'COMMA')}|">G</span>
+                </span>
                 <form th:if="${menu.draft}" method="post"
                       th:action="@{/admin/menus/{id}/offerings/{offeringId}/remove(id=${menu.id},offeringId=${offering.id})}">
                     <button type="submit">Remover</button>
+                </form>
+                <form method="post"
+                      th:action="@{/admin/menus/{id}/offerings/{offeringId}/promotion(id=${menu.id},offeringId=${offering.id})}">
+                    <input type="number" name="small" step="0.01" min="0.01" placeholder="Promo P"
+                           th:value="${offering.promoPriceSmall}">
+                    <input type="number" name="large" step="0.01" min="0.01" placeholder="Promo G"
+                           th:value="${offering.promoPriceLarge}">
+                    <button type="submit">Salvar promoção</button>
                 </form>
             </li>
             <li th:if="${#lists.isEmpty(offerings)}">Nenhum prato neste dia.</li>

@@ -5,6 +5,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -78,6 +79,19 @@ public class WeeklyMenu {
      */
     public boolean dropDishIfDraft(UUID dishId) {
         return isDraft() && offerings.removeIf(o -> o.isDish(dishId));
+    }
+
+    /**
+     * Sets or clears promotional prices of one offering for its day. Unlike other changes this is
+     * allowed after publishing: the admin may run a promotion at any time, and only orders placed
+     * afterwards get the new price (ADR-0009).
+     */
+    public void setPromotionalPrices(UUID offeringId, BigDecimal small, BigDecimal large) {
+        offerings.stream()
+                .filter(o -> o.getId() != null && o.getId().equals(offeringId))
+                .findFirst()
+                .orElseThrow(() -> new MenuRuleException(MenuRule.OFFERING_NOT_FOUND))
+                .setPromotionalPrices(small, large);
     }
 
     public void publish() {

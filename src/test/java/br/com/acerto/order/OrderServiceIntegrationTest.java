@@ -435,4 +435,21 @@ class OrderServiceIntegrationTest {
         orderService.cancel(order.getId(), "Desistiu");
         assertRule(OrderRule.ORDER_CANCELLED, () -> orderService.grantDiscount(order.getId(), BigDecimal.TEN, "Tarde"));
     }
+
+    @Test
+    @DisplayName("A promotion set on a published menu applies to new orders only")
+    void promotionAppliesToNewOrders() {
+        Order before = order(jane, nhoqueMonday, MealSize.LARGE, 1, Settlement.payLater());
+        UUID menuId = menuService.list().getFirst().getId();
+
+        menuService.setPromotionalPrices(menuId, nhoqueMonday, null, new BigDecimal("15.00"));
+        Order after = order(john, nhoqueMonday, MealSize.LARGE, 1, Settlement.payLater());
+
+        assertEquals(new BigDecimal("25.00"), before.getTotal());
+        assertEquals(new BigDecimal("15.00"), after.getTotal());
+        OrderItem promo = orderService.get(after.getId()).getItems().getFirst();
+        assertEquals(new BigDecimal("25.00"), promo.getListPrice());
+        assertEquals(new BigDecimal("15.00"), account.balance(john));
+        assertNull(orderService.get(before.getId()).getItems().getFirst().getListPrice());
+    }
 }

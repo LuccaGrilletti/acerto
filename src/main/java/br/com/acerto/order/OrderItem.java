@@ -53,8 +53,13 @@ public class OrderItem {
     @Column(nullable = false)
     private int quantity;
 
+    /** The price charged per meal: the offering's promotional price if any, else the dish price. */
     @Column(name = "unit_price", nullable = false, precision = 10, scale = 2)
     private BigDecimal unitPrice;
+
+    /** The dish's full price when sold at a promotional price; null when sold at list price. */
+    @Column(name = "list_price", precision = 10, scale = 2)
+    private BigDecimal listPrice;
 
     @ElementCollection
     @CollectionTable(name = "order_item_options", joinColumns = @JoinColumn(name = "order_item_id"))
@@ -68,7 +73,9 @@ public class OrderItem {
         this.dishName = dish.getName();
         this.size = size;
         this.quantity = quantity;
-        this.unitPrice = dish.priceFor(size);
+        this.unitPrice = offering.priceFor(size);
+        BigDecimal fullPrice = dish.priceFor(size);
+        this.listPrice = unitPrice.compareTo(fullPrice) != 0 ? fullPrice : null;
         this.options.addAll(options);
     }
 
@@ -96,6 +103,10 @@ public class OrderItem {
             }
         }
         return new OrderItem(offering, dish, size, chosen, quantity);
+    }
+
+    public boolean isPromotional() {
+        return listPrice != null;
     }
 
     public BigDecimal getSubtotal() {

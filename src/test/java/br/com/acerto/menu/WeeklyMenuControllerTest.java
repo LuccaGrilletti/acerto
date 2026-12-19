@@ -305,4 +305,45 @@ class WeeklyMenuControllerTest {
 
         verify(menuService, never()).list();
     }
+
+    @Test
+    @DisplayName("Shows promotional prices and a promotion form, also on a published menu")
+    void showsPromotion() throws Exception {
+        WeeklyMenu menu = menuWithOfferings();
+        menu.setPromotionalPrices(OFFERING_ID, null, new BigDecimal("15"));
+        menu.publish();
+        when(menuService.get(MENU_ID)).thenReturn(menu);
+
+        mvc.perform(get("/admin/menus/{id}", MENU_ID))
+                .andExpect(content().string(containsString("G R$ 15,00")))
+                .andExpect(content().string(containsString(
+                        "/admin/menus/" + MENU_ID + "/offerings/" + OFFERING_ID + "/promotion")));
+    }
+
+    @Test
+    @DisplayName("Saves and clears promotional prices")
+    void setsAndClearsPromotion() throws Exception {
+        mvc.perform(post("/admin/menus/{id}/offerings/{offeringId}/promotion", MENU_ID, OFFERING_ID).with(csrf())
+                        .param("small", "")
+                        .param("large", "15.00"))
+                .andExpect(redirectedUrl("/admin/menus/" + MENU_ID))
+                .andExpect(flash().attribute("message", "Preço promocional salvo"));
+        mvc.perform(post("/admin/menus/{id}/offerings/{offeringId}/promotion", MENU_ID, OFFERING_ID).with(csrf()))
+                .andExpect(flash().attribute("message", "Promoção removida"));
+
+        verify(menuService).setPromotionalPrices(MENU_ID, OFFERING_ID, null, new BigDecimal("15.00"));
+        verify(menuService).setPromotionalPrices(MENU_ID, OFFERING_ID, null, null);
+    }
+
+    @Test
+    @DisplayName("Explains an invalid promotional price")
+    void rejectsInvalidPromotion() throws Exception {
+        doThrow(new IllegalArgumentException("bad")).when(menuService)
+                .setPromotionalPrices(any(), any(), any(), any());
+
+        mvc.perform(post("/admin/menus/{id}/offerings/{offeringId}/promotion", MENU_ID, OFFERING_ID).with(csrf())
+                        .param("small", "0"))
+                .andExpect(flash().attribute("error",
+                        "Preço promocional inválido: use valores maiores que zero, com até duas casas decimais"));
+    }
 }

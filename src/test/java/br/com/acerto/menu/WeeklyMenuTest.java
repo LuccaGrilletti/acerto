@@ -278,4 +278,37 @@ class WeeklyMenuTest {
         assertNull(preOrder.stockFor(MealSize.LARGE));
         assertTrue(preOrder.hasStockFor(MealSize.LARGE, 1000, 1000));
     }
+
+    @Test
+    @DisplayName("Promotional prices override the dish price per size, even after publishing, and can be cleared")
+    void promotionalPrices() {
+        WeeklyMenu menu = WeeklyMenu.startingOn(MONDAY);
+        MenuOffering offering = menu.addStockOffering(MONDAY, dish("Nhoque"), 5, 5);
+        UUID id = UUID.randomUUID();
+        ReflectionTestUtils.setField(offering, "id", id);
+        menu.publish();
+
+        menu.setPromotionalPrices(id, null, new BigDecimal("15"));
+
+        assertTrue(offering.hasPromotion());
+        assertEquals(new BigDecimal("20.00"), offering.priceFor(MealSize.SMALL));
+        assertEquals(new BigDecimal("15.00"), offering.priceFor(MealSize.LARGE));
+        assertNull(offering.promoPriceFor(MealSize.SMALL));
+
+        menu.setPromotionalPrices(id, null, null);
+        assertFalse(offering.hasPromotion());
+        assertEquals(new BigDecimal("25.00"), offering.priceFor(MealSize.LARGE));
+    }
+
+    @Test
+    @DisplayName("Rejects an invalid promotional price or an unknown offering")
+    void rejectsInvalidPromotion() {
+        WeeklyMenu menu = WeeklyMenu.startingOn(MONDAY);
+        MenuOffering offering = menu.addStockOffering(MONDAY, dish("Nhoque"), 5, 5);
+        UUID id = UUID.randomUUID();
+        ReflectionTestUtils.setField(offering, "id", id);
+
+        assertThrows(IllegalArgumentException.class, () -> menu.setPromotionalPrices(id, BigDecimal.ZERO, null));
+        assertRule(MenuRule.OFFERING_NOT_FOUND, () -> menu.setPromotionalPrices(UUID.randomUUID(), BigDecimal.ONE, null));
+    }
 }

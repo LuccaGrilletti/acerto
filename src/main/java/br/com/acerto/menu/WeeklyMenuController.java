@@ -10,8 +10,10 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 @Controller
@@ -93,6 +95,24 @@ public class WeeklyMenuController {
             redirect.addFlashAttribute("message", "Prato removido do cardápio");
         } catch (MenuRuleException e) {
             redirect.addFlashAttribute("error", e.getRule().getMessage());
+        }
+        return redirectToMenu(id);
+    }
+
+    /** Sets or clears (empty fields) the promotional prices of an offering, even on a published menu. */
+    @PostMapping("/{id}/offerings/{offeringId}/promotion")
+    public String setPromotion(@PathVariable UUID id, @PathVariable UUID offeringId,
+                               @RequestParam(required = false) BigDecimal small,
+                               @RequestParam(required = false) BigDecimal large,
+                               RedirectAttributes redirect) {
+        try {
+            menuService.setPromotionalPrices(id, offeringId, small, large);
+            redirect.addFlashAttribute("message", small == null && large == null
+                    ? "Promoção removida" : "Preço promocional salvo");
+        } catch (MenuRuleException e) {
+            redirect.addFlashAttribute("error", e.getRule().getMessage());
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("error", "Preço promocional inválido: use valores maiores que zero, com até duas casas decimais");
         }
         return redirectToMenu(id);
     }

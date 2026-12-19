@@ -7,6 +7,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
@@ -59,6 +60,11 @@ public class WeeklyMenuService {
     @Transactional
     public void removeOffering(UUID menuId, UUID offeringId) {
         get(menuId).removeOffering(offeringId);
+    }
+
+    @Transactional
+    public void setPromotionalPrices(UUID menuId, UUID offeringId, BigDecimal small, BigDecimal large) {
+        get(menuId).setPromotionalPrices(offeringId, small, large);
     }
 
     @Transactional
