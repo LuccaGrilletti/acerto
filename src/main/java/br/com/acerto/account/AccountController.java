@@ -104,6 +104,24 @@ public class AccountController {
         return showStatement(clientId, model);
     }
 
+    @PostMapping("/{clientId}/discounts")
+    public String grantDiscount(@PathVariable UUID clientId,
+                                @Valid @ModelAttribute("discountForm") DiscountForm form,
+                                BindingResult result,
+                                Model model,
+                                RedirectAttributes redirect) {
+        if (!result.hasErrors()) {
+            try {
+                account.grantDiscount(clientId, form.getAmount(), form.getReason());
+                redirect.addFlashAttribute("message", "Desconto registrado");
+                return redirectToStatement(clientId);
+            } catch (AccountRuleException e) {
+                result.reject(e.getRule().name(), e.getRule().getMessage());
+            }
+        }
+        return showStatement(clientId, model);
+    }
+
     @PostMapping("/{clientId}/entries/{entryId}/reverse")
     public String reverse(@PathVariable UUID clientId,
                           @PathVariable UUID entryId,
@@ -119,6 +137,17 @@ public class AccountController {
     }
 
     private String showStatement(UUID clientId, Model model) {
+        if (!model.containsAttribute("paymentForm")) {
+            PaymentForm paymentForm = new PaymentForm();
+            paymentForm.setPaidOn(LocalDate.now(clock));
+            model.addAttribute("paymentForm", paymentForm);
+        }
+        if (!model.containsAttribute("adjustmentForm")) {
+            model.addAttribute("adjustmentForm", new AdjustmentForm());
+        }
+        if (!model.containsAttribute("discountForm")) {
+            model.addAttribute("discountForm", new DiscountForm());
+        }
         model.addAttribute("client", clientService.get(clientId));
         model.addAttribute("statement", account.statement(clientId));
         model.addAttribute("paymentMethods", PaymentMethod.values());

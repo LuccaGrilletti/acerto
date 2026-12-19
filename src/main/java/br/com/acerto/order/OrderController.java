@@ -1,5 +1,6 @@
 package br.com.acerto.order;
 
+import br.com.acerto.account.AccountRuleException;
 import br.com.acerto.account.PaymentMethod;
 import br.com.acerto.client.Client;
 import br.com.acerto.client.ClientService;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -55,6 +57,7 @@ public class OrderController {
         model.addAttribute("date", day);
         model.addAttribute("orders", orders);
         model.addAttribute("cancellations", cancellations);
+        model.addAttribute("discounts", orderService.discountsOf(orders.stream().map(Order::getId).toList()));
         model.addAttribute("clientNames", clientService.list().stream()
                 .collect(Collectors.toMap(Client::getId, Client::getName)));
         model.addAttribute("production", production(orders.stream()
@@ -118,6 +121,29 @@ public class OrderController {
         String total = NumberFormat.getCurrencyInstance(Locale.of("pt", "BR")).format(order.getTotal())
                 .replace(' ', ' ');
         redirect.addFlashAttribute("message", (order.isPaidOnTheSpot() ? "Pedido lançado e pago: " : "Pedido anotado na conta: ") + total);
+        return "redirect:/admin/orders?date=" + order.getDeliveryDate();
+    }
+
+    /** A courtesy or discount on one order, by value; the order stays active. */
+    @PostMapping("/{id}/discounts")
+    public String grantDiscount(@PathVariable UUID id,
+                                @RequestParam(required = false) BigDecimal amount,
+                                @RequestParam(required = false) String reason,
+                                RedirectAttributes redirect) {
+        Order order = orderService.get(id);
+        try {
+            if (amount == null) {
+                throw new IllegalArgumentException("Amount is required");
+            }
+            orderService.grantDiscount(id, amount, reason);
+            redirect.addFlashAttribute("message", "Desconto registrado no pedido");
+        } catch (OrderRuleException e) {
+            redirect.addFlashAttribute("error", e.getUserMessage());
+        } catch (AccountRuleException e) {
+            redirect.addFlashAttribute("error", e.getRule().getMessage());
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("error", "Informe um valor maior que zero, com até duas casas decimais");
+        }
         return "redirect:/admin/orders?date=" + order.getDeliveryDate();
     }
 

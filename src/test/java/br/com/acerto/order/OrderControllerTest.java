@@ -1,5 +1,7 @@
 package br.com.acerto.order;
 
+import br.com.acerto.account.AccountRule;
+import br.com.acerto.account.AccountRuleException;
 import br.com.acerto.account.PaymentMethod;
 import br.com.acerto.client.Client;
 import br.com.acerto.client.ClientService;
@@ -393,5 +395,66 @@ class OrderControllerTest {
                         "value=\"WITHOUT_BEANS\" id=\"items0.options1\" name=\"items[0].options\" checked=\"checked\"")))
                 .andExpect(content().string(not(containsString(
                         "name=\"items[1].options\" checked=\"checked\""))));
+    }
+
+    @Test
+    @DisplayName("Shows the discounts of an order and a discount form for active orders")
+    void showsOrderDiscounts() throws Exception {
+        Order order = savedOrder(false);
+        UUID entryId = UUID.randomUUID();
+        when(orderService.listOn(MONDAY)).thenReturn(List.of(order));
+        when(orderService.discountsOf(any())).thenReturn(Map.of(order.getId(), List.of(
+                OrderDiscount.of(order, entryId, new BigDecimal("10.00"), "Ajudou na entrega", NOW))));
+        when(clientService.list()).thenReturn(List.of(jane));
+
+        mvc.perform(get("/admin/orders"))
+                .andExpect(content().string(containsString("Desconto de R$ 10,00: Ajudou na entrega")))
+                .andExpect(content().string(containsString("/admin/orders/" + order.getId() + "/discounts")));
+    }
+
+    @Test
+    @DisplayName("Grants a discount on an order and returns to its day")
+    void grantsOrderDiscount() throws Exception {
+        Order order = savedOrder(false);
+        when(orderService.get(order.getId())).thenReturn(order);
+
+        mvc.perform(post("/admin/orders/{id}/discounts", order.getId()).with(csrf())
+                        .param("amount", "10.00")
+                        .param("reason", "Cortesia"))
+                .andExpect(redirectedUrl("/admin/orders?date=2026-12-21"))
+                .andExpect(flash().attribute("message", "Desconto registrado no pedido"));
+
+        verify(orderService).grantDiscount(order.getId(), new BigDecimal("10.00"), "Cortesia");
+    }
+
+    @Test
+    @DisplayName("Explains refused order discounts from the order and from the account rules")
+    void explainsRefusedOrderDiscount() throws Exception {
+        Order order = savedOrder(true);
+        when(orderService.get(order.getId())).thenReturn(order);
+        when(orderService.grantDiscount(any(), any(), any()))
+                .thenThrow(new OrderRuleException(OrderRule.DISCOUNT_EXCEEDS_ORDER))
+                .thenThrow(new AccountRuleException(
+                        AccountRule.DISCOUNT_EXCEEDS_DEBT));
+
+        mvc.perform(post("/admin/orders/{id}/discounts", order.getId()).with(csrf())
+                        .param("amount", "100.00").param("reason", "Demais"))
+                .andExpect(flash().attribute("error",
+                        "O desconto não pode ser maior do que o valor do pedido ainda sem desconto"));
+        mvc.perform(post("/admin/orders/{id}/discounts", order.getId()).with(csrf())
+                        .param("amount", "10.00").param("reason", "Pago"))
+                .andExpect(flash().attribute("error", "O desconto não pode ser maior do que o cliente deve"));
+    }
+
+    @Test
+    @DisplayName("Asks for an amount when the order discount has none")
+    void requiresOrderDiscountAmount() throws Exception {
+        Order order = savedOrder(false);
+        when(orderService.get(order.getId())).thenReturn(order);
+
+        mvc.perform(post("/admin/orders/{id}/discounts", order.getId()).with(csrf()).param("reason", "Sem valor"))
+                .andExpect(flash().attribute("error", "Informe um valor maior que zero, com até duas casas decimais"));
+
+        verify(orderService, never()).grantDiscount(any(), any(), any());
     }
 }

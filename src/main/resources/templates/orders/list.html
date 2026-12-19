@@ -51,7 +51,14 @@
                         </li>
                     </ul>
                 </td>
-                <td th:text="|R$ ${#numbers.formatDecimal(order.total, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</td>
+                <td>
+                    <span th:text="|R$ ${#numbers.formatDecimal(order.total, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</span>
+                    <ul th:if="${discounts.containsKey(order.id)}">
+                        <li th:each="discount : ${discounts.get(order.id)}"
+                            th:text="|Desconto de R$ ${#numbers.formatDecimal(discount.amount, 1, 'POINT', 2, 'COMMA')}: ${discount.reason}|">
+                            Desconto</li>
+                    </ul>
+                </td>
                 <td th:with="cancellation=${cancellations.get(order.id)}">
                     <span th:text="${order.paidOnTheSpot} ? 'Pago na hora' : 'Anotado na conta'">Pago na hora</span>
                     <th:block th:if="${cancellation}">
@@ -64,6 +71,12 @@
                           th:action="@{/admin/orders/{id}/cancel(id=${order.id})}">
                         <input type="text" name="reason" placeholder="Motivo do cancelamento" maxlength="200" required>
                         <button type="submit">Cancelar</button>
+                    </form>
+                    <form th:unless="${cancellations.containsKey(order.id)}" method="post"
+                          th:action="@{/admin/orders/{id}/discounts(id=${order.id})}">
+                        <input type="number" name="amount" step="0.01" min="0.01" placeholder="Valor" required>
+                        <input type="text" name="reason" placeholder="Motivo do desconto" maxlength="200" required>
+                        <button type="submit">Desconto</button>
                     </form>
                     <a th:href="@{/admin/orders/new(from=${order.id})}">Duplicar</a>
                 </td>

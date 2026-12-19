@@ -292,4 +292,67 @@ class AccountControllerTest {
 
         verify(account, never()).balances();
     }
+
+    @Test
+    @DisplayName("Shows discounts received and a discount form on the statement")
+    void showsDiscounts() throws Exception {
+        AccountEntry charge = saved(AccountEntry.charge(JANE_ID, new BigDecimal("330"), "Pedidos", NOW), ENTRY_ID);
+        AccountEntry discount = saved(AccountEntry.discount(JANE_ID, new BigDecimal("50"), "Ajudou na entrega", NOW),
+                UUID.randomUUID());
+        when(clientService.get(JANE_ID)).thenReturn(client(JANE_ID, "Jane Doe", "11999990000"));
+        when(account.statement(JANE_ID)).thenReturn(
+                new AccountStatement(new BigDecimal("280.00"), List.of(discount, charge)));
+
+        mvc.perform(get("/admin/accounts/{id}", JANE_ID))
+                .andExpect(content().string(containsString("Deve R$ 280,00")))
+                .andExpect(content().string(containsString("Descontos e cortesias recebidos: R$ 50,00")))
+                .andExpect(content().string(containsString("Desconto")))
+                .andExpect(content().string(containsString("Ajudou na entrega")))
+                .andExpect(content().string(containsString("/admin/accounts/" + JANE_ID + "/discounts")));
+    }
+
+    @Test
+    @DisplayName("Grants a discount on the balance and returns to the statement")
+    void grantsDiscount() throws Exception {
+        mvc.perform(post("/admin/accounts/{id}/discounts", JANE_ID).with(csrf())
+                        .param("amount", "50.00")
+                        .param("reason", "Ajudou na organização"))
+                .andExpect(redirectedUrl("/admin/accounts/" + JANE_ID))
+                .andExpect(flash().attribute("message", "Desconto registrado"));
+
+        verify(account).grantDiscount(JANE_ID, new BigDecimal("50.00"), "Ajudou na organização");
+    }
+
+    @Test
+    @DisplayName("Explains a discount larger than the debt on the discount form")
+    void rejectsDiscountAboveDebt() throws Exception {
+        when(clientService.get(JANE_ID)).thenReturn(client(JANE_ID, "Jane Doe", "11999990000"));
+        when(account.statement(JANE_ID)).thenReturn(new AccountStatement(new BigDecimal("30.00"), List.of()));
+        when(account.grantDiscount(any(), any(), any()))
+                .thenThrow(new AccountRuleException(AccountRule.DISCOUNT_EXCEEDS_DEBT));
+
+        mvc.perform(post("/admin/accounts/{id}/discounts", JANE_ID).with(csrf())
+                        .param("amount", "50.00")
+                        .param("reason", "Demais"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("accounts/statement"))
+                .andExpect(model().attributeHasErrors("discountForm"))
+                .andExpect(model().attributeExists("paymentForm", "adjustmentForm"))
+                .andExpect(content().string(containsString("O desconto não pode ser maior do que o cliente deve")));
+    }
+
+    @Test
+    @DisplayName("Requires amount and reason for a discount")
+    void rejectsIncompleteDiscount() throws Exception {
+        when(clientService.get(JANE_ID)).thenReturn(client(JANE_ID, "Jane Doe", "11999990000"));
+        when(account.statement(JANE_ID)).thenReturn(new AccountStatement(new BigDecimal("30.00"), List.of()));
+
+        mvc.perform(post("/admin/accounts/{id}/discounts", JANE_ID).with(csrf())
+                        .param("amount", "")
+                        .param("reason", " "))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeHasFieldErrors("discountForm", "amount", "reason"));
+
+        verify(account, never()).grantDiscount(any(), any(), any());
+    }
 }
