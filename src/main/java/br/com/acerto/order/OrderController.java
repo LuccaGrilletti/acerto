@@ -122,7 +122,7 @@ public class OrderController {
         try {
             orderService.cancel(id, reason);
             redirect.addFlashAttribute("message", order.isPaidOnTheSpot()
-                    ? "Pedido cancelado; o valor pago continua na conta do cliente como crédito"
+                    ? "Pedido cancelado; o valor pago continua na conta do cliente (abate a dívida ou vira crédito)"
                     : "Pedido cancelado; cobrança retirada da conta");
         } catch (OrderRuleException e) {
             redirect.addFlashAttribute("error", e.getUserMessage());

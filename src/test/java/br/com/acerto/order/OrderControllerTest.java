@@ -391,7 +391,7 @@ class OrderControllerTest {
         mvc.perform(post("/admin/orders/{id}/cancel", order.getId()).with(csrf()).param("reason", "Cliente viajou"))
                 .andExpect(redirectedUrl("/admin/orders?date=2026-12-21"))
                 .andExpect(flash().attribute("message",
-                        "Pedido cancelado; o valor pago continua na conta do cliente como crédito"));
+                        "Pedido cancelado; o valor pago continua na conta do cliente (abate a dívida ou vira crédito)"));
     }
 
     @Test

@@ -51,7 +51,7 @@ public class ClientOrdersController {
                          RedirectAttributes redirect) {
         try {
             clientOrders.cancel(user.requireClientId(), orderId);
-            redirect.addFlashAttribute("message", "Pedido cancelado. O valor pago fica como crédito na sua conta.");
+            redirect.addFlashAttribute("message", "Pedido cancelado. Se você já tinha pago, o valor fica na sua conta: abate o que você deve ou vira crédito.");
         } catch (OrderRuleException e) {
             redirect.addFlashAttribute("error", e.getUserMessage());
         }

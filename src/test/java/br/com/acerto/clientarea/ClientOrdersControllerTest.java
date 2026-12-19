@@ -125,7 +125,7 @@ class ClientOrdersControllerTest {
 
         mvc.perform(post("/client/orders/{id}/cancel", ORDER_ID).with(user(JANE)).with(csrf()))
                 .andExpect(redirectedUrl("/client/orders"))
-                .andExpect(flash().attribute("message", "Pedido cancelado. O valor pago fica como crédito na sua conta."));
+                .andExpect(flash().attribute("message", "Pedido cancelado. Se você já tinha pago, o valor fica na sua conta: abate o que você deve ou vira crédito."));
         verify(clientOrders).cancel(JANE_ID, ORDER_ID);
     }
 
