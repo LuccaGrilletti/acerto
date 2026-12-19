@@ -21,6 +21,11 @@
     <p th:if="${message}" th:text="${message}"></p>
     <p th:if="${error}" th:text="${error}"></p>
 
+    <p th:if="${unsettledCount > 0}">
+        <a th:href="@{/admin/orders/unsettled}" th:text="|${unsettledCount} pedido(s) sem confirmação de retirada|">
+            Pedidos sem confirmação</a>
+    </p>
+
     <p><a th:href="@{/admin/orders/new(date=${date})}">Novo pedido para este dia</a></p>
 
     <section th:unless="${#lists.isEmpty(production)}">
@@ -67,7 +72,13 @@
                 <td th:with="cancellation=${cancellations.get(order.id)}">
                     <span th:text="${order.paidOnTheSpot} ? 'Pago na hora' : 'Anotado na conta'">Pago na hora</span>
                     <th:block th:if="${cancellation}">
-                        <br><strong>Cancelado</strong>: <span th:text="${cancellation.reason}">motivo</span>
+                        <br><strong th:if="${cancellation.cancelledBy.name() == 'CLIENT'}">Cancelado pelo cliente</strong>
+                        <th:block th:unless="${cancellation.cancelledBy.name() == 'CLIENT'}">
+                            <strong>Cancelado</strong>: <span th:text="${cancellation.reason}">motivo</span>
+                        </th:block>
+                    </th:block>
+                    <th:block th:if="${pickups.containsKey(order.id)}">
+                        <br><span th:text="${pickups.get(order.id).confirmedBy.name() == 'CLIENT'} ? 'Retirado (confirmado pelo cliente)' : 'Retirado (confirmado pela casa)'">Retirado</span>
                     </th:block>
                 </td>
                 <td>

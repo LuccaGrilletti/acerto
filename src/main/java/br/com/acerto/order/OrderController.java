@@ -37,6 +37,8 @@ import java.util.stream.Collectors;
 public class OrderController {
 
     private static final String LIST_VIEW = "orders/list";
+    private static final String UNSETTLED_VIEW = "orders/unsettled";
+    private static final String REDIRECT_TO_UNSETTLED = "redirect:/admin/orders/unsettled";
     private static final String FORM_VIEW = "orders/form";
 
     private final OrderService orderService;
@@ -57,6 +59,8 @@ public class OrderController {
         model.addAttribute("date", day);
         model.addAttribute("orders", orders);
         model.addAttribute("cancellations", cancellations);
+        model.addAttribute("pickups", orderService.pickupsOf(orders.stream().map(Order::getId).toList()));
+        model.addAttribute("unsettledCount", orderService.unsettled().size());
         model.addAttribute("discounts", orderService.discountsOf(orders.stream().map(Order::getId).toList()));
         model.addAttribute("clientNames", clientService.list().stream()
                 .collect(Collectors.toMap(Client::getId, Client::getName)));
@@ -85,9 +89,34 @@ public class OrderController {
         return showForm(form.getDate(), model);
     }
 
+    /**
+     * The queue of orders whose customer deadline passed with neither a pickup nor a cancellation
+     * (ADR-0012): the admin checks who picked up and confirms or cancels each one.
+     */
+    @GetMapping("/unsettled")
+    public String unsettled(Model model) {
+        List<Order> orders = orderService.unsettled();
+        model.addAttribute("orders", orders);
+        model.addAttribute("clientNames", clientService.list().stream()
+                .collect(Collectors.toMap(Client::getId, Client::getName)));
+        return UNSETTLED_VIEW;
+    }
+
+    @PostMapping("/{id}/pickup")
+    public String confirmPickup(@PathVariable UUID id, RedirectAttributes redirect) {
+        try {
+            orderService.confirmPickup(id);
+            redirect.addFlashAttribute("message", "Retirada registrada");
+        } catch (OrderRuleException e) {
+            redirect.addFlashAttribute("error", e.getUserMessage());
+        }
+        return REDIRECT_TO_UNSETTLED;
+    }
+
     @PostMapping("/{id}/cancel")
     public String cancel(@PathVariable UUID id,
                          @RequestParam(required = false) String reason,
+                         @RequestParam(required = false) String from,
                          RedirectAttributes redirect) {
         Order order = orderService.get(id);
         try {
@@ -98,7 +127,8 @@ public class OrderController {
         } catch (OrderRuleException e) {
             redirect.addFlashAttribute("error", e.getUserMessage());
         }
-        return "redirect:/admin/orders?date=" + order.getDeliveryDate();
+        // Only a fixed value is accepted, so the parameter cannot redirect anywhere else.
+        return "unsettled".equals(from) ? REDIRECT_TO_UNSETTLED : "redirect:/admin/orders?date=" + order.getDeliveryDate();
     }
 
     @PostMapping

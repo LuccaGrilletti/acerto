@@ -307,6 +307,60 @@ class OrderControllerTest {
     }
 
     @Test
+    @DisplayName("Shows pickups and customer cancellations, and links the queue when it has orders")
+    void showsPickupsAndQueueLink() throws Exception {
+        Order picked = savedOrder(true);
+        Order cancelled = savedOrder(false);
+        when(orderService.listOn(MONDAY)).thenReturn(List.of(picked, cancelled));
+        when(orderService.pickupsOf(any())).thenReturn(Map.of(picked.getId(),
+                OrderPickup.of(picked, OrderActor.CLIENT, NOW)));
+        when(orderService.cancellationsOf(any())).thenReturn(Map.of(cancelled.getId(),
+                OrderCancellation.of(cancelled, "Cancelado pelo cliente", UUID.randomUUID(), OrderActor.CLIENT, NOW)));
+        when(orderService.unsettled()).thenReturn(List.of(savedOrder(false), savedOrder(false)));
+        when(clientService.list()).thenReturn(List.of(jane));
+
+        mvc.perform(get("/admin/orders"))
+                .andExpect(content().string(containsString("Retirado (confirmado pelo cliente)")))
+                .andExpect(content().string(containsString("Cancelado pelo cliente")))
+                .andExpect(content().string(containsString("2 pedido(s) sem confirmação de retirada")))
+                .andExpect(content().string(containsString("href=\"/admin/orders/unsettled\"")));
+    }
+
+    @Test
+    @DisplayName("Lists the queue of unsettled orders with pickup and cancel actions")
+    void showsUnsettledQueue() throws Exception {
+        Order order = savedOrder(false);
+        when(orderService.unsettled()).thenReturn(List.of(order));
+        when(clientService.list()).thenReturn(List.of(jane));
+
+        mvc.perform(get("/admin/orders/unsettled"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("orders/unsettled"))
+                .andExpect(content().string(containsString("Jane Doe")))
+                .andExpect(content().string(containsString("/admin/orders/" + order.getId() + "/pickup")))
+                .andExpect(content().string(containsString("name=\"from\" value=\"unsettled\"")));
+    }
+
+    @Test
+    @DisplayName("Settles a queued order by confirming the pickup or cancelling, back to the queue")
+    void settlesFromQueue() throws Exception {
+        Order order = savedOrder(false);
+        when(orderService.get(order.getId())).thenReturn(order);
+
+        mvc.perform(post("/admin/orders/{id}/pickup", order.getId()).with(csrf()))
+                .andExpect(redirectedUrl("/admin/orders/unsettled"))
+                .andExpect(flash().attribute("message", "Retirada registrada"));
+        verify(orderService).confirmPickup(order.getId());
+
+        mvc.perform(post("/admin/orders/{id}/cancel", order.getId()).with(csrf())
+                        .param("reason", "Não retirou").param("from", "unsettled"))
+                .andExpect(redirectedUrl("/admin/orders/unsettled"));
+        mvc.perform(post("/admin/orders/{id}/cancel", order.getId()).with(csrf())
+                        .param("reason", "Não retirou").param("from", "https://evil.example"))
+                .andExpect(redirectedUrl("/admin/orders?date=2026-12-21"));
+    }
+
+    @Test
     @DisplayName("Shows a cancelled order with its reason, without cancel action, and leaves it out of production")
     void showsCancelledOrder() throws Exception {
         Order active = savedOrder(true);
