@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Pratos</title>
+</head>
+<body>
+    <h1>Pratos</h1>
+
+    <p th:if="${message}" th:text="${message}"></p>
+
+    <a th:href="@{/admin/dishes/new}">Novo prato</a>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Nome</th>
+                <th>Preço P</th>
+                <th>Preço G</th>
+                <th>Modificadores</th>
+                <th>Status</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="dish : ${dishes}">
+                <td th:text="${dish.name}">Nome</td>
+                <td th:text="|R$ ${#numbers.formatDecimal(dish.priceSmall, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</td>
+                <td th:text="|R$ ${#numbers.formatDecimal(dish.priceLarge, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</td>
+                <td>
+                    <span th:each="option : ${allOptions}" th:if="${dish.allows(option)}"
+                          th:text="${option.label}">Opção</span>
+                    <span th:if="${#sets.isEmpty(dish.options)}">Nenhum</span>
+                </td>
+                <td th:text="${dish.active} ? 'Ativo' : 'Inativo'">Status</td>
+                <td>
+                    <a th:href="@{/admin/dishes/{id}/edit(id=${dish.id})}">Editar</a>
+                    <form th:if="${dish.active}"
+                          th:action="@{/admin/dishes/{id}/deactivate(id=${dish.id})}" method="post">
+                        <button type="submit">Desativar</button>
+                    </form>
+                    <form th:unless="${dish.active}"
+                          th:action="@{/admin/dishes/{id}/activate(id=${dish.id})}" method="post">
+                        <button type="submit">Reativar</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(dishes)}">
+                <td colspan="6">Nenhum prato cadastrado.</td>
+            </tr>
+        </tbody>
+    </table>
+</body>
+</html>

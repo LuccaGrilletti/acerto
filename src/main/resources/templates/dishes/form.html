@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${dishId} ? 'Editar prato' : 'Novo prato'">Prato</title>
+</head>
+<body>
+    <h1 th:text="${dishId} ? 'Editar prato' : 'Novo prato'">Prato</h1>
+
+    <form th:action="${dishId} ? @{/admin/dishes/{id}(id=${dishId})} : @{/admin/dishes}"
+          th:object="${form}" method="post">
+        <label>Nome
+            <input type="text" th:field="*{name}">
+        </label>
+        <p th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+
+        <label>Descrição
+            <textarea th:field="*{description}"></textarea>
+        </label>
+        <p th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></p>
+
+        <label>Preço P (R$)
+            <input type="number" step="0.01" min="0.01" th:field="*{priceSmall}">
+        </label>
+        <p th:if="${#fields.hasErrors('priceSmall')}" th:errors="*{priceSmall}"></p>
+
+        <label>Preço G (R$)
+            <input type="number" step="0.01" min="0.01" th:field="*{priceLarge}">
+        </label>
+        <p th:if="${#fields.hasErrors('priceLarge')}" th:errors="*{priceLarge}"></p>
+        <p th:if="${#fields.hasErrors('largeNotCheaperThanSmall')}" th:errors="*{largeNotCheaperThanSmall}"></p>
+
+        <fieldset>
+            <legend>Modificadores permitidos (tamanho P/G vale para todos)</legend>
+            <label th:each="option : ${allOptions}">
+                <input type="checkbox" th:field="*{options}" th:value="${option}">
+                <span th:text="${option.label}">Opção</span>
+            </label>
+        </fieldset>
+
+        <button type="submit">Salvar</button>
+        <a th:href="@{/admin/dishes}">Cancelar</a>
+    </form>
+</body>
+</html>
