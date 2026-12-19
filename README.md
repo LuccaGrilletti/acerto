@@ -31,7 +31,8 @@ Design decisions:
 
 - **The balance is never stored.** It is derived from the client account ledger: charges minus payments, plus signed adjustments. This avoids the two values drifting apart ([ADR-0004](docs/adr/0004-derived-account-balance.md)).
 - **Payments are decoupled from orders.** A payment reduces the client's overall balance instead of settling a specific order, which matches how payments actually happen. "Pay on the spot" is a charge and a payment appended together.
-- **The account is an append-only ledger.** Entries are never edited or deleted; mistakes are fixed with adjustment or reversal entries, keeping an auditable trail. The rest of the system talks to it through an interface ([ADR-0001](docs/adr/0001-client-account-as-append-only-ledger.md)).
+- **The account is an append-only ledger.** Entries are never edited or deleted (a database trigger enforces it); mistakes are fixed with adjustment or reversal entries, keeping an auditable trail. The rest of the system talks to it through an interface ([ADR-0001](docs/adr/0001-client-account-as-append-only-ledger.md), [ADR-0006](docs/adr/0006-ledger-entry-schema.md)).
+- **Paying more than owed leaves a credit**, and payments record their method and the date they were made, which may be earlier than the day they are entered.
 - **Prices are snapshotted** in each order item, so changing the menu never rewrites history.
 - **Menus are built from a dish catalog.** Each offering (a dish on a day) is sold either from fixed P/G stock or by pre-order until a configurable deadline (default 23:59 of the previous day). Menus are drafts until published ([ADR-0005](docs/adr/0005-weekly-menu-sale-modes.md)).
 - **Clients with history are deactivated, not removed.**
@@ -56,6 +57,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 | [0003](docs/adr/0003-session-based-authentication.md) | Session-based authentication with Spring Security |
 | [0004](docs/adr/0004-derived-account-balance.md) | Derived account balance, decoupled from orders |
 | [0005](docs/adr/0005-weekly-menu-sale-modes.md) | Weekly menu built from a dish catalog, with stock and pre-order offerings |
+| [0006](docs/adr/0006-ledger-entry-schema.md) | Ledger entry schema and money representation |
 
 ## Current state
 
@@ -68,9 +70,9 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Dish catalog: price per size and allowed modifiers (admin screens, with unit and integration tests)
 - [x] Weekly menu: offerings per day, stock or pre-order, draft and publish (admin screens, with unit and integration tests)
 - [ ] Orders (immutable once created, price snapshot, stock checked against offerings)
-- [ ] Client account ledger and balance calculation
+- [x] Client account ledger and balance calculation (payments, adjustments, reversals; admin screens, with unit and integration tests)
 - [ ] Authentication and authorization (ADMIN / CLIENT roles)
-- [ ] Admin screens: clients with balance, orders, payments
+- [ ] Admin screens: orders
 - [ ] Customer screens: order history and open balance
 - [ ] PIX payments via API (QR code and webhook, with signature verification and idempotency)
 - [ ] Deployment (planned: AWS Lightsail with Docker Compose, daily `pg_dump` backups to S3)
@@ -91,9 +93,9 @@ To run the tests, use `./mvnw test` (or `.\mvnw.cmd test`). Docker must be runni
 
 The compose file exposes Postgres on host port **5433** (to avoid clashing with a local Postgres on 5432). Flyway applies the migrations on startup.
 
-Admin screens so far: `/admin/clients`, `/admin/dishes` and `/admin/menus`. Until authentication is built, log in with the user `user` and the password Spring Security prints in the startup log.
+Admin screens so far: `/admin/clients`, `/admin/dishes`, `/admin/menus` and `/admin/accounts`. Until authentication is built, log in with the user `user` and the password Spring Security prints in the startup log.
 
-The pre-order deadline is configured in `application.yaml` under `acerto.menu.pre-order` (`days-before`, `closing-time`).
+The business time zone (`acerto.time-zone`) and the pre-order deadline (`acerto.menu.pre-order`: `days-before`, `closing-time`) are configured in `application.yaml`.
 
 ## Data and privacy
 
