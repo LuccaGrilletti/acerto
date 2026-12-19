@@ -127,7 +127,7 @@ class LedgerClientAccountIntegrationTest {
         account.charge(jane, new BigDecimal("30.00"), "Pedido 1");
         AccountEntry payment = account.receivePayment(jane, new BigDecimal("30.00"), PaymentMethod.PIX, today, null);
 
-        AccountEntry reversal = account.reverse(payment.getId(), "PIX não caiu");
+        AccountEntry reversal = account.reverse(jane, payment.getId(), "PIX não caiu");
 
         AccountStatement statement = account.statement(jane);
         assertEquals(new BigDecimal("30.00"), statement.balance());
@@ -142,10 +142,10 @@ class LedgerClientAccountIntegrationTest {
     @DisplayName("Rejects reversing an entry twice or reversing a reversal")
     void rejectsInvalidReversals() {
         AccountEntry charge = account.charge(jane, new BigDecimal("30.00"), "Pedido 1");
-        AccountEntry reversal = account.reverse(charge.getId(), "Pedido cancelado");
+        AccountEntry reversal = account.reverse(jane, charge.getId(), "Pedido cancelado");
 
-        assertRule(AccountRule.ALREADY_REVERSED, () -> account.reverse(charge.getId(), "De novo"));
-        assertRule(AccountRule.CANNOT_REVERSE_REVERSAL, () -> account.reverse(reversal.getId(), "Desfazer"));
+        assertRule(AccountRule.ALREADY_REVERSED, () -> account.reverse(jane, charge.getId(), "De novo"));
+        assertRule(AccountRule.CANNOT_REVERSE_REVERSAL, () -> account.reverse(jane, reversal.getId(), "Desfazer"));
         assertEquals(new BigDecimal("0.00"), account.balance(jane));
     }
 
@@ -170,7 +170,18 @@ class LedgerClientAccountIntegrationTest {
 
         assertThrows(ClientNotFoundException.class, () -> account.charge(unknown, BigDecimal.TEN, "Pedido"));
         assertThrows(ClientNotFoundException.class, () -> account.statement(unknown));
-        assertThrows(AccountEntryNotFoundException.class, () -> account.reverse(unknown, "Erro"));
+        assertThrows(AccountEntryNotFoundException.class, () -> account.reverse(jane, unknown, "Erro"));
+    }
+
+    @Test
+    @DisplayName("Does not reverse an entry through another client's account")
+    void rejectsReversingAnotherClientsEntry() {
+        AccountEntry janesCharge = account.charge(jane, new BigDecimal("30.00"), "Pedido");
+
+        assertThrows(AccountEntryNotFoundException.class,
+                () -> account.reverse(john, janesCharge.getId(), "Erro"));
+        assertEquals(new BigDecimal("30.00"), account.balance(jane));
+        assertEquals(new BigDecimal("0.00"), account.balance(john));
     }
 
     @Test

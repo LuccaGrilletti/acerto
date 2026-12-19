@@ -23,8 +23,11 @@ public interface ClientAccount {
     /** Corrects the balance: positive increases what the client owes, negative decreases it. */
     AccountEntry adjust(UUID clientId, BigDecimal signedAmount, String reason);
 
-    /** Cancels one entry with the opposite amount. Each entry can be reversed once. */
-    AccountEntry reverse(UUID entryId, String reason);
+    /**
+     * Cancels one entry of the client with the opposite amount. Each entry can be reversed once.
+     * An entry of another client is treated as not found.
+     */
+    AccountEntry reverse(UUID clientId, UUID entryId, String reason);
 
     /** What the client owes now: positive is a debt, negative a credit. */
     BigDecimal balance(UUID clientId);

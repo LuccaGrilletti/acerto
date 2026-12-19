@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="|Conta de ${client.name}|">Conta</title>
+</head>
+<body>
+    <h1 th:text="|Conta de ${client.name}|">Conta</h1>
+
+    <p th:if="${statement.owes()}"
+       th:text="|Deve R$ ${#numbers.formatDecimal(statement.balance, 1, 'POINT', 2, 'COMMA')}|">Deve</p>
+    <p th:if="${statement.hasCredit()}"
+       th:text="|Crédito de R$ ${#numbers.formatDecimal(statement.balance.abs(), 1, 'POINT', 2, 'COMMA')}|">Crédito</p>
+    <p th:unless="${statement.owes() or statement.hasCredit()}">Em dia</p>
+
+    <p th:if="${message}" th:text="${message}"></p>
+    <p th:if="${error}" th:text="${error}"></p>
+
+    <h2>Extrato</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Data</th>
+                <th>Tipo</th>
+                <th>Descrição</th>
+                <th>Valor</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="entry : ${statement.entries()}">
+                <td th:text="${#temporals.format(entry.effectiveDate, 'dd/MM/yyyy')}">18/12/2026</td>
+                <td>
+                    <span th:text="${entry.type.label}">Tipo</span>
+                    <span th:if="${entry.paymentMethod}" th:text="|(${entry.paymentMethod.label})|">(PIX)</span>
+                    <span th:if="${statement.isReversed(entry)}">(estornado)</span>
+                </td>
+                <td th:text="${entry.description}">Descrição</td>
+                <td th:text="|${entry.amount.signum() > 0 ? '+' : '-'} R$ ${#numbers.formatDecimal(entry.amount.abs(), 1, 'POINT', 2, 'COMMA')}|">
+                    + R$ 0,00
+                </td>
+                <td>
+                    <form th:if="${statement.canReverse(entry)}" method="post"
+                          th:action="@{/admin/accounts/{clientId}/entries/{entryId}/reverse(clientId=${client.id},entryId=${entry.id})}">
+                        <input type="text" name="reason" placeholder="Motivo do estorno" required>
+                        <button type="submit">Estornar</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(statement.entries())}">
+                <td colspan="5">Nenhum lançamento.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <h2>Registrar pagamento</h2>
+    <form th:action="@{/admin/accounts/{id}/payments(id=${client.id})}" th:object="${paymentForm}" method="post">
+        <p th:each="err : ${#fields.globalErrors()}" th:text="${err}"></p>
+
+        <label>Valor (R$)
+            <input type="number" step="0.01" min="0.01" th:field="*{amount}">
+        </label>
+        <p th:if="${#fields.hasErrors('amount')}" th:errors="*{amount}"></p>
+
+        <label>Forma
+            <select th:field="*{method}">
+                <option value="">Escolha...</option>
+                <option th:each="method : ${paymentMethods}" th:value="${method}" th:text="${method.label}">PIX</option>
+            </select>
+        </label>
+        <p th:if="${#fields.hasErrors('method')}" th:errors="*{method}"></p>
+
+        <label>Data do pagamento
+            <input type="date" th:field="*{paidOn}">
+        </label>
+        <p th:if="${#fields.hasErrors('paidOn')}" th:errors="*{paidOn}"></p>
+
+        <label>Observação
+            <input type="text" th:field="*{description}">
+        </label>
+        <p th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></p>
+
+        <button type="submit">Registrar pagamento</button>
+    </form>
+
+    <h2>Ajuste</h2>
+    <form th:action="@{/admin/accounts/{id}/adjustments(id=${client.id})}" th:object="${adjustmentForm}" method="post">
+        <p th:each="err : ${#fields.globalErrors()}" th:text="${err}"></p>
+
+        <fieldset>
+            <label th:each="direction : ${directions}">
+                <input type="radio" th:field="*{direction}" th:value="${direction}">
+                <span th:text="${direction.label}">Direção</span>
+            </label>
+        </fieldset>
+        <p th:if="${#fields.hasErrors('direction')}" th:errors="*{direction}"></p>
+
+        <label>Valor (R$)
+            <input type="number" step="0.01" min="0.01" th:field="*{amount}">
+        </label>
+        <p th:if="${#fields.hasErrors('amount')}" th:errors="*{amount}"></p>
+
+        <label>Motivo
+            <input type="text" th:field="*{reason}">
+        </label>
+        <p th:if="${#fields.hasErrors('reason')}" th:errors="*{reason}"></p>
+
+        <button type="submit">Registrar ajuste</button>
+    </form>
+
+    <p><a th:href="@{/admin/accounts}">Voltar às contas</a></p>
+</body>
+</html>

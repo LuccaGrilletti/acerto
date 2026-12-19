@@ -54,8 +54,9 @@ class LedgerClientAccount implements ClientAccount {
 
     @Override
     @Transactional
-    public AccountEntry reverse(UUID entryId, String reason) {
+    public AccountEntry reverse(UUID clientId, UUID entryId, String reason) {
         AccountEntry original = repository.findById(entryId)
+                .filter(entry -> entry.getClientId().equals(clientId))
                 .orElseThrow(() -> new AccountEntryNotFoundException(entryId));
         if (repository.existsByReversesEntryId(entryId)) {
             throw new AccountRuleException(AccountRule.ALREADY_REVERSED);

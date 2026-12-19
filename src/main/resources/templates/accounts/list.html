@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Contas dos clientes</title>
+</head>
+<body>
+    <h1>Contas dos clientes</h1>
+
+    <p>A receber: <strong th:text="|R$ ${#numbers.formatDecimal(totalOwed, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong></p>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Cliente</th>
+                <th>Situação</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="summary : ${summaries}">
+                <td>
+                    <span th:text="${summary.client.name}">Nome</span>
+                    <span th:unless="${summary.client.active}">(inativo)</span>
+                </td>
+                <td th:switch="${summary.balance.signum()}">
+                    <span th:case="1"
+                          th:text="|Deve R$ ${#numbers.formatDecimal(summary.balance, 1, 'POINT', 2, 'COMMA')}|">Deve</span>
+                    <span th:case="-1"
+                          th:text="|Crédito de R$ ${#numbers.formatDecimal(summary.balance.abs(), 1, 'POINT', 2, 'COMMA')}|">Crédito</span>
+                    <span th:case="*">Em dia</span>
+                </td>
+                <td><a th:href="@{/admin/accounts/{id}(id=${summary.client.id})}">Extrato</a></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(summaries)}">
+                <td colspan="3">Nenhum cliente cadastrado.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p><a th:href="@{/admin/clients}">Clientes</a></p>
+</body>
+</html>
