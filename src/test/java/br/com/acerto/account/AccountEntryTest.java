@@ -147,4 +147,18 @@ class AccountEntryTest {
 
         assertThrows(IllegalArgumentException.class, () -> AccountEntry.charge(CLIENT, BigDecimal.TEN, text, NOW));
     }
+
+    @Test
+    @DisplayName("A discount is stored as a negative amount and requires a reason")
+    void createsDiscount() {
+        AccountEntry discount = AccountEntry.discount(CLIENT, new BigDecimal("50"), "Cortesia: ajudou na entrega", NOW);
+
+        assertEquals(EntryType.DISCOUNT, discount.getType());
+        assertEquals(new BigDecimal("-50.00"), discount.getAmount());
+        assertEquals("Cortesia: ajudou na entrega", discount.getDescription());
+        assertEquals(TODAY, discount.getEffectiveDate());
+        assertThrows(IllegalArgumentException.class,
+                () -> AccountEntry.discount(CLIENT, new BigDecimal("-5"), "Erro", NOW));
+        assertRule(AccountRule.REASON_REQUIRED, () -> AccountEntry.discount(CLIENT, BigDecimal.TEN, " ", NOW));
+    }
 }

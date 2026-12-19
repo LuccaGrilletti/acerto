@@ -9,7 +9,9 @@ public enum EntryType {
     /** A correction in either direction, always with a reason. */
     ADJUSTMENT("Ajuste"),
     /** Cancels one earlier entry with the opposite amount. */
-    REVERSAL("Estorno");
+    REVERSAL("Estorno"),
+    /** A courtesy or discount granted by the admin; lowers what the client owes, with a reason. */
+    DISCOUNT("Desconto");
 
     private final String label;
 

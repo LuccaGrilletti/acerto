@@ -24,6 +24,12 @@ public interface ClientAccount {
     AccountEntry adjust(UUID clientId, BigDecimal signedAmount, String reason);
 
     /**
+     * Grants a courtesy or discount of {@code amount} (positive) on the client's balance, shown in the
+     * statement with its reason. It may not exceed what the client owes, so it never creates credit.
+     */
+    AccountEntry grantDiscount(UUID clientId, BigDecimal amount, String reason);
+
+    /**
      * Cancels one entry of the client with the opposite amount. Each entry can be reversed once.
      * An entry of another client is treated as not found.
      */

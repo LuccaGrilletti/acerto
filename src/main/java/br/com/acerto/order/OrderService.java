@@ -2,6 +2,8 @@ package br.com.acerto.order;
 
 import br.com.acerto.account.ClientAccount;
 import br.com.acerto.client.Client;
+import br.com.acerto.client.ClientNotFoundException;
+import br.com.acerto.client.ClientRepository;
 import br.com.acerto.client.ClientService;
 import br.com.acerto.menu.MealSize;
 import br.com.acerto.menu.MenuOffering;
@@ -32,6 +34,8 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository itemRepository;
     private final OrderCancellationRepository cancellationRepository;
+    private final OrderDiscountRepository discountRepository;
+    private final ClientRepository clientRepository;
     private final MenuOfferingRepository offeringRepository;
     private final ClientService clientService;
     private final ClientAccount account;
@@ -103,9 +107,56 @@ public class OrderService {
         UUID paymentReversal = order.isPaidOnTheSpot()
                 ? reverseUnlessReversed(order.getClientId(), order.getPaymentEntryId(), reversalReason)
                 : null;
+        // Discounts given on this order go too; otherwise they would linger as undue credit.
+        discountRepository.findByOrderIdOrderByGrantedAt(orderId)
+                .forEach(discount -> reverseUnlessReversed(order.getClientId(), discount.getEntryId(), reversalReason));
         // The unique constraint on order_id stops a concurrent second cancellation; it fails and rolls back.
         return cancellationRepository.saveAndFlush(OrderCancellation.of(order, validReason, chargeReversal,
                 paymentReversal, LocalDateTime.now(clock)));
+    }
+
+    /**
+     * Grants a courtesy or discount on one order, by value (partial or the whole order). The order
+     * keeps its full price; the discount is a separate ledger entry linked to it. It may not exceed
+     * what is left of the order without discount, nor what the client owes (ADR-0009).
+     */
+    @Transactional
+    public OrderDiscount grantDiscount(UUID orderId, BigDecimal amount, String reason) {
+        String validReason = OrderCancellation.requireReason(reason);
+        Order order = get(orderId);
+        // Serializes discounts of this client, so the checks below see every committed discount.
+        clientRepository.lockById(order.getClientId())
+                .orElseThrow(() -> new ClientNotFoundException(order.getClientId()));
+        if (cancellationRepository.existsByOrderId(orderId)) {
+            throw new OrderRuleException(OrderRule.ORDER_CANCELLED);
+        }
+        if (amount != null && amount.compareTo(undiscountedAmount(order)) > 0) {
+            throw new OrderRuleException(OrderRule.DISCOUNT_EXCEEDS_ORDER);
+        }
+        String day = order.getDeliveryDate().format(DAY);
+        UUID entryId = account.grantDiscount(order.getClientId(), amount,
+                "Pedido de " + day + ": " + validReason).getId();
+        return discountRepository.save(OrderDiscount.of(order, entryId, amount.setScale(2),
+                validReason, LocalDateTime.now(clock)));
+    }
+
+    /** Discounts granted on the given orders, by order id; orders without discounts are absent. */
+    @Transactional(readOnly = true)
+    public Map<UUID, List<OrderDiscount>> discountsOf(Collection<UUID> orderIds) {
+        if (orderIds.isEmpty()) {
+            return Map.of();
+        }
+        return discountRepository.findByOrderIdInOrderByGrantedAt(orderIds).stream()
+                .collect(Collectors.groupingBy(OrderDiscount::getOrderId));
+    }
+
+    /** Order total minus discounts on it that are still in effect (not reversed). */
+    private BigDecimal undiscountedAmount(Order order) {
+        BigDecimal discounted = discountRepository.findByOrderIdOrderByGrantedAt(order.getId()).stream()
+                .filter(discount -> !account.isReversed(discount.getEntryId()))
+                .map(OrderDiscount::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return order.getTotal().subtract(discounted);
     }
 
     /** An order with its items, used to show it or to start a new order from it. */

@@ -16,6 +16,8 @@ public enum OrderRule {
     OUT_OF_STOCK("Não há marmitas suficientes"),
     ALREADY_CANCELLED("Este pedido já foi cancelado"),
     CANCELLATION_REASON_REQUIRED("Informe o motivo do cancelamento"),
+    ORDER_CANCELLED("Este pedido está cancelado"),
+    DISCOUNT_EXCEEDS_ORDER("O desconto não pode ser maior do que o valor do pedido ainda sem desconto"),
     CANCELLATION_REASON_TOO_LONG("Motivo muito longo (até " + OrderCancellation.REASON_MAX_LENGTH + " caracteres)");
 
     private final String message;

@@ -20,6 +20,14 @@ public record AccountStatement(BigDecimal balance, List<AccountEntry> entries) {
         return balance.signum() < 0;
     }
 
+    /** Discounts and courtesies the client received and that were not reversed. */
+    public BigDecimal totalDiscounts() {
+        return entries.stream()
+                .filter(e -> e.getType() == EntryType.DISCOUNT && !isReversed(e))
+                .map(e -> e.getAmount().negate())
+                .reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
+    }
+
     public boolean isReversed(AccountEntry entry) {
         return entries.stream().anyMatch(e -> entry.getId().equals(e.getReversesEntryId()));
     }

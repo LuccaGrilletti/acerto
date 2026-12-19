@@ -1,6 +1,8 @@
 package br.com.acerto.order;
 
 import br.com.acerto.TestcontainersConfiguration;
+import br.com.acerto.account.AccountRule;
+import br.com.acerto.account.AccountRuleException;
 import br.com.acerto.account.AccountStatement;
 import br.com.acerto.account.ClientAccount;
 import br.com.acerto.account.EntryType;
@@ -368,5 +370,69 @@ class OrderServiceIntegrationTest {
                 () -> jdbc.update("UPDATE order_cancellations SET reason = 'x' WHERE id = ?", id));
         assertThrows(DataAccessException.class,
                 () -> jdbc.update("DELETE FROM order_cancellations WHERE id = ?", id));
+    }
+
+    @Test
+    @DisplayName("A partial courtesy on an order keeps it active and lowers what the client owes")
+    void partialOrderDiscount() {
+        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payLater());
+
+        OrderDiscount discount = orderService.grantDiscount(order.getId(), new BigDecimal("10"), "Ajudou na entrega");
+
+        assertEquals(new BigDecimal("10.00"), discount.getAmount());
+        assertEquals(new BigDecimal("40.00"), account.balance(jane));
+        assertTrue(orderService.cancellationsOf(List.of(order.getId())).isEmpty());
+        assertTrue(account.statement(jane).entries().stream().anyMatch(e ->
+                e.getType() == EntryType.DISCOUNT && e.getDescription().equals("Pedido de 21/12/2026: Ajudou na entrega")));
+        assertEquals(List.of(discount.getId()),
+                orderService.discountsOf(List.of(order.getId())).get(order.getId()).stream().map(OrderDiscount::getId).toList());
+    }
+
+    @Test
+    @DisplayName("Discounts on an order add up to at most its total")
+    void orderDiscountLimitedToTotal() {
+        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payLater());
+        orderService.grantDiscount(order.getId(), new BigDecimal("30"), "Parte");
+
+        assertRule(OrderRule.DISCOUNT_EXCEEDS_ORDER,
+                () -> orderService.grantDiscount(order.getId(), new BigDecimal("20.01"), "Demais"));
+
+        orderService.grantDiscount(order.getId(), new BigDecimal("20"), "Resto");
+        assertEquals(new BigDecimal("0.00"), account.balance(jane));
+    }
+
+    @Test
+    @DisplayName("A discount on an order already paid would create credit, so it is refused")
+    void orderDiscountLimitedToDebt() {
+        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payNow(PaymentMethod.PIX));
+
+        AccountRuleException e = assertThrows(AccountRuleException.class,
+                () -> orderService.grantDiscount(order.getId(), new BigDecimal("10"), "Cortesia"));
+        assertEquals(AccountRule.DISCOUNT_EXCEEDS_DEBT, e.getRule());
+        assertEquals(new BigDecimal("0.00"), account.balance(jane));
+    }
+
+    @Test
+    @DisplayName("Cancelling an order also reverses its discounts, leaving no undue credit")
+    void cancellingReversesDiscounts() {
+        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payLater());
+        orderService.grantDiscount(order.getId(), new BigDecimal("50"), "Cortesia integral");
+
+        orderService.cancel(order.getId(), "Não vai buscar");
+
+        assertEquals(new BigDecimal("0.00"), account.balance(jane));
+        assertEquals(new BigDecimal("0.00"), account.statement(jane).totalDiscounts());
+    }
+
+    @Test
+    @DisplayName("Refuses a discount on a cancelled order or without a reason")
+    void rejectsInvalidOrderDiscounts() {
+        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payLater());
+
+        assertRule(OrderRule.CANCELLATION_REASON_REQUIRED,
+                () -> orderService.grantDiscount(order.getId(), BigDecimal.TEN, " "));
+
+        orderService.cancel(order.getId(), "Desistiu");
+        assertRule(OrderRule.ORDER_CANCELLED, () -> orderService.grantDiscount(order.getId(), BigDecimal.TEN, "Tarde"));
     }
 }

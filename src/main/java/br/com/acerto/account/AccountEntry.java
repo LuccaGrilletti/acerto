@@ -111,6 +111,12 @@ public class AccountEntry {
                 requireReason(reason), null, today(now), now, null);
     }
 
+    /** A courtesy or discount: {@code amount} is positive and lowers what the client owes. */
+    public static AccountEntry discount(UUID clientId, BigDecimal amount, String reason, LocalDateTime now) {
+        return new AccountEntry(clientId, EntryType.DISCOUNT, Money.requirePositive(amount, "Discount").negate(),
+                requireReason(reason), null, today(now), now, null);
+    }
+
     /**
      * Cancels {@code original} with the opposite amount. Whether it was already reversed is checked
      * by the caller (it needs the other entries) and backed by a unique constraint.

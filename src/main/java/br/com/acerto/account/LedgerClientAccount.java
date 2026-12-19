@@ -54,6 +54,18 @@ class LedgerClientAccount implements ClientAccount {
 
     @Override
     @Transactional
+    public AccountEntry grantDiscount(UUID clientId, BigDecimal amount, String reason) {
+        // Lock the client so two discounts at once cannot both pass the debt check.
+        clientRepository.lockById(clientId).orElseThrow(() -> new ClientNotFoundException(clientId));
+        AccountEntry discount = AccountEntry.discount(clientId, amount, reason, now());
+        if (discount.getAmount().negate().compareTo(repository.balanceOf(clientId)) > 0) {
+            throw new AccountRuleException(AccountRule.DISCOUNT_EXCEEDS_DEBT);
+        }
+        return repository.save(discount);
+    }
+
+    @Override
+    @Transactional
     public AccountEntry reverse(UUID clientId, UUID entryId, String reason) {
         AccountEntry original = repository.findById(entryId)
                 .filter(entry -> entry.getClientId().equals(clientId))

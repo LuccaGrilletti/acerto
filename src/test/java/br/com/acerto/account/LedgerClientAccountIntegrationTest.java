@@ -210,4 +210,50 @@ class LedgerClientAccountIntegrationTest {
                 INSERT INTO account_entries (id, client_id, entry_type, amount, description, effective_date, recorded_at)
                 VALUES (?, ?, 'CHARGE', -10.00, 'Pedido', CURRENT_DATE, LOCALTIMESTAMP)""", UUID.randomUUID(), jane));
     }
+
+    @Test
+    @DisplayName("A discount on the balance lowers the debt: owes 330, courtesy of 50, owes 280")
+    void discountLowersDebt() {
+        account.charge(jane, new BigDecimal("330.00"), "Pedidos do mês");
+
+        AccountEntry discount = account.grantDiscount(jane, new BigDecimal("50.00"), "Ajudou na organização");
+
+        assertEquals(EntryType.DISCOUNT, discount.getType());
+        AccountStatement statement = account.statement(jane);
+        assertEquals(new BigDecimal("280.00"), statement.balance());
+        assertEquals(new BigDecimal("50.00"), statement.totalDiscounts());
+    }
+
+    @Test
+    @DisplayName("A discount may settle the whole debt but never exceed it")
+    void discountIsLimitedToDebt() {
+        account.charge(jane, new BigDecimal("30.00"), "Pedido");
+
+        assertRule(AccountRule.DISCOUNT_EXCEEDS_DEBT, () -> account.grantDiscount(jane, new BigDecimal("30.01"), "Demais"));
+        assertRule(AccountRule.DISCOUNT_EXCEEDS_DEBT, () -> account.grantDiscount(john, BigDecimal.ONE, "Sem dívida"));
+
+        account.grantDiscount(jane, new BigDecimal("30.00"), "Integral");
+        assertEquals(new BigDecimal("0.00"), account.balance(jane));
+    }
+
+    @Test
+    @DisplayName("A reversed discount no longer counts as received")
+    void reversedDiscountIsNotCounted() {
+        account.charge(jane, new BigDecimal("100.00"), "Pedido");
+        AccountEntry discount = account.grantDiscount(jane, new BigDecimal("20.00"), "Promo");
+
+        account.reverse(jane, discount.getId(), "Lançado por engano");
+
+        AccountStatement statement = account.statement(jane);
+        assertEquals(new BigDecimal("100.00"), statement.balance());
+        assertEquals(new BigDecimal("0.00"), statement.totalDiscounts());
+    }
+
+    @Test
+    @DisplayName("The database refuses a discount that raises the debt")
+    void databaseEnforcesDiscountSign() {
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+                INSERT INTO account_entries (id, client_id, entry_type, amount, description, effective_date, recorded_at)
+                VALUES (?, ?, 'DISCOUNT', 10.00, 'Errado', CURRENT_DATE, LOCALTIMESTAMP)""", UUID.randomUUID(), jane));
+    }
 }
