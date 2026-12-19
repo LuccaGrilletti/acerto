@@ -12,6 +12,7 @@ import br.com.acerto.menu.WeeklyMenuRepository;
 import br.com.acerto.menu.WeeklyMenuService;
 import br.com.acerto.shared.Money;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +36,7 @@ import java.util.stream.Collectors;
  * ordered.
  */
 @Service
+@PreAuthorize("hasRole('ADMIN')")
 @RequiredArgsConstructor
 public class ClearanceService {
 

@@ -6,6 +6,7 @@ import br.com.acerto.shared.Money;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,7 @@ import java.util.stream.Collectors;
  * {@link ClientAccount} backed by the append-only {@code account_entries} table (ADR-0001).
  */
 @Service
+@PreAuthorize("hasRole('ADMIN')")
 @RequiredArgsConstructor
 class LedgerClientAccount implements ClientAccount {
 
@@ -92,6 +94,8 @@ class LedgerClientAccount implements ClientAccount {
         return repository.existsByReversesEntryId(entryId);
     }
 
+    // Admins read any account; a customer only their own (ADR-0010). Everything else is admin-only.
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('CLIENT') and principal.actsFor(#clientId))")
     @Override
     @Transactional(readOnly = true)
     public BigDecimal balance(UUID clientId) {
@@ -99,6 +103,7 @@ class LedgerClientAccount implements ClientAccount {
         return money(repository.balanceOf(clientId));
     }
 
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('CLIENT') and principal.actsFor(#clientId))")
     @Override
     @Transactional(readOnly = true)
     public AccountStatement statement(UUID clientId) {

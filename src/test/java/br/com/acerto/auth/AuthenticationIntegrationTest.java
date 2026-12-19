@@ -14,12 +14,17 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -74,6 +79,23 @@ class AuthenticationIntegrationTest {
     @BeforeEach
     void cleanTables() {
         jdbc.execute("TRUNCATE access_links, users, clients CASCADE");
+    }
+
+    /**
+     * Runs a call to an admin service. Not a class-level @WithMockUser, because MockMvc would then
+     * send that mock admin instead of the session under test.
+     */
+    private static void asAdmin(Runnable call) {
+        SecurityContext previous = SecurityContextHolder.getContext();
+        SecurityContext admin = SecurityContextHolder.createEmptyContext();
+        admin.setAuthentication(UsernamePasswordAuthenticationToken.authenticated("admin", null,
+                List.of(new SimpleGrantedAuthority(Role.ADMIN.authority()))));
+        SecurityContextHolder.setContext(admin);
+        try {
+            call.run();
+        } finally {
+            SecurityContextHolder.setContext(previous);
+        }
     }
 
     private UserAccount saveAdmin(String email) {
@@ -139,7 +161,7 @@ class AuthenticationIntegrationTest {
                 .andExpect(authenticated())
                 .andReturn().getRequest().getSession(false);
 
-        clientService.deactivate(client.getId());
+        asAdmin(() -> clientService.deactivate(client.getId()));
 
         mvc.perform(get("/").session(session))
                 .andExpect(redirectedUrl("/login?expired"));

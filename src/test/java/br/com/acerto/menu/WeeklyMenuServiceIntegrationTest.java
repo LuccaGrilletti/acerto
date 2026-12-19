@@ -9,6 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -25,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
+@WithMockUser(roles = "ADMIN")
 class WeeklyMenuServiceIntegrationTest {
 
     private static final LocalDate MONDAY = LocalDate.of(2026, 12, 21);

@@ -53,6 +53,11 @@ public final class AuthenticatedUser implements UserDetails, CredentialsContaine
         return clientId().orElseThrow(() -> new IllegalStateException("User " + userId + " is not a client"));
     }
 
+    /** Whether this user is the given client, for ownership checks in method security. */
+    public boolean actsFor(UUID clientId) {
+        return this.clientId != null && this.clientId.equals(clientId);
+    }
+
     public Role role() {
         return role;
     }

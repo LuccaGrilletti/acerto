@@ -21,6 +21,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -43,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
+@WithMockUser(roles = "ADMIN")
 class OrderServiceIntegrationTest {
 
     private static final LocalDate MONDAY = LocalDate.of(2026, 12, 21);
@@ -177,7 +180,8 @@ class OrderServiceIntegrationTest {
                 return false;
             }
         };
-        ExecutorService pool = Executors.newFixedThreadPool(2);
+        // The security context is per thread: carry the test's admin over to the pool.
+        ExecutorService pool = new DelegatingSecurityContextExecutorService(Executors.newFixedThreadPool(2));
         try {
             List<Future<Boolean>> results = new ArrayList<>(List.of(pool.submit(lastMeal), pool.submit(lastMeal)));
             start.countDown();
