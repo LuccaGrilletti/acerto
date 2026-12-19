@@ -34,6 +34,7 @@ Design decisions:
 - **The account is an append-only ledger.** Entries are never edited or deleted (a database trigger enforces it); mistakes are fixed with adjustment or reversal entries, keeping an auditable trail. The rest of the system talks to it through an interface ([ADR-0001](docs/adr/0001-client-account-as-append-only-ledger.md), [ADR-0006](docs/adr/0006-ledger-entry-schema.md)).
 - **Orders are immutable and pay on the spot by default.** Each order is one client and one day with N items; it appends a charge to the ledger and, unless noted to pay later, a payment. Remaining stock is derived from the items, and concurrent orders cannot oversell thanks to a row lock ([ADR-0007](docs/adr/0007-orders.md)).
 - **Cancelling an order appends a cancellation** and reverses its charge and payment (the money goes back), skipping entries already reversed through the account as courtesies; the stock comes back ([ADR-0008](docs/adr/0008-order-cancellation.md)).
+- **Discounts and courtesies are explicit ledger entries**, on the balance or on an order, never beyond the debt. Days can have promotional prices, and a week's leftovers can be put on a clearance sale ("saldão") on an empty day ([ADR-0009](docs/adr/0009-discounts-promotions-clearance.md)).
 - **Paying more than owed leaves a credit**, and payments record their method and the date they were made, which may be earlier than the day they are entered.
 - **Prices are snapshotted** in each order item, so changing the menu never rewrites history.
 - **Menus are built from a dish catalog.** Each offering (a dish on a day) is sold either from fixed P/G stock or by pre-order until a configurable deadline (default 23:59 of the previous day). Menus are drafts until published ([ADR-0005](docs/adr/0005-weekly-menu-sale-modes.md)).
@@ -62,6 +63,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 | [0006](docs/adr/0006-ledger-entry-schema.md) | Ledger entry schema and money representation |
 | [0007](docs/adr/0007-orders.md) | Immutable orders, derived stock and pay on the spot by default |
 | [0008](docs/adr/0008-order-cancellation.md) | Order cancellation as an appended record, tolerant of earlier reversals |
+| [0009](docs/adr/0009-discounts-promotions-clearance.md) | Discounts, promotional prices and clearance sales |
 
 ## Current state
 
@@ -75,7 +77,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Weekly menu: offerings per day, stock or pre-order, draft and publish (admin screens, with unit and integration tests)
 - [x] Orders placed by the admin: immutable, price snapshot, stock checked with row locks, pay on the spot or noted on the account (admin screens, with unit and integration tests)
 - [x] Order cancellation (separate record plus ledger reversals) and duplicating an order (admin screens, with unit and integration tests)
-- [ ] Discounts, courtesies and promotions tracked per client
+- [x] Discounts and courtesies (on the balance or on an order), promotional prices per day, clearance sales from a week's leftovers (admin screens, with unit and integration tests)
 - [x] Client account ledger and balance calculation (payments, adjustments, reversals; admin screens, with unit and integration tests)
 - [ ] Authentication and authorization (ADMIN / CLIENT roles)
 - [ ] Customer screens: order history and open balance
