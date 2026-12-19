@@ -1,7 +1,7 @@
 # 8. Order cancellation as an appended record, tolerant of earlier reversals
 
 - Date: 2026-12-19
-- Status: Accepted
+- Status: Superseded by [ADR-0011](0011-cancellation-keeps-money-as-credit.md)
 
 ## Context
 

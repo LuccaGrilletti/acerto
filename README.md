@@ -31,9 +31,9 @@ Design decisions:
 
 - **The balance is never stored.** It is derived from the client account ledger: charges minus payments, plus signed adjustments. This avoids the two values drifting apart ([ADR-0004](docs/adr/0004-derived-account-balance.md)).
 - **Payments are decoupled from orders.** A payment reduces the client's overall balance instead of settling a specific order, which matches how payments actually happen. "Pay on the spot" is a charge and a payment appended together.
-- **The account is an append-only ledger.** Entries are never edited or deleted (a database trigger enforces it); mistakes are fixed with adjustment or reversal entries, keeping an auditable trail. The rest of the system talks to it through an interface ([ADR-0001](docs/adr/0001-client-account-as-append-only-ledger.md), [ADR-0006](docs/adr/0006-ledger-entry-schema.md)).
+- **The account is an append-only ledger.** Entries are never edited or deleted (a database trigger enforces it); mistakes are fixed with adjustment entries, keeping an auditable trail. The rest of the system talks to it through an interface ([ADR-0001](docs/adr/0001-client-account-as-append-only-ledger.md), [ADR-0006](docs/adr/0006-ledger-entry-schema.md)).
 - **Orders are immutable and pay on the spot by default.** Each order is one client and one day with N items; it appends a charge to the ledger and, unless noted to pay later, a payment. Remaining stock is derived from the items, and concurrent orders cannot oversell thanks to a row lock ([ADR-0007](docs/adr/0007-orders.md)).
-- **Cancelling an order appends a cancellation** and reverses its charge and payment (the money goes back), skipping entries already reversed through the account as courtesies; the stock comes back ([ADR-0008](docs/adr/0008-order-cancellation.md)).
+- **Cancelling an order appends a cancellation** and reverses its charge and discounts; the payment is never reversed, so money received stays with the client as credit. The stock comes back ([ADR-0011](docs/adr/0011-cancellation-keeps-money-as-credit.md), which supersedes [ADR-0008](docs/adr/0008-order-cancellation.md)).
 - **Discounts and courtesies are explicit ledger entries**, on the balance or on an order, never beyond the debt. Days can have promotional prices, and a week's leftovers can be put on a clearance sale ("saldão") on an empty day ([ADR-0009](docs/adr/0009-discounts-promotions-clearance.md)).
 - **Paying more than owed leaves a credit**, and payments record their method and the date they were made, which may be earlier than the day they are entered.
 - **Prices are snapshotted** in each order item, so changing the menu never rewrites history.
@@ -63,9 +63,10 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 | [0005](docs/adr/0005-weekly-menu-sale-modes.md) | Weekly menu built from a dish catalog, with stock and pre-order offerings |
 | [0006](docs/adr/0006-ledger-entry-schema.md) | Ledger entry schema and money representation |
 | [0007](docs/adr/0007-orders.md) | Immutable orders, derived stock and pay on the spot by default |
-| [0008](docs/adr/0008-order-cancellation.md) | Order cancellation as an appended record, tolerant of earlier reversals |
+| [0008](docs/adr/0008-order-cancellation.md) | Order cancellation as an appended record, tolerant of earlier reversals (superseded by 0011) |
 | [0009](docs/adr/0009-discounts-promotions-clearance.md) | Discounts, promotional prices and clearance sales |
 | [0010](docs/adr/0010-user-accounts-and-access-links.md) | User accounts, e-mail login and single-use access links |
+| [0011](docs/adr/0011-cancellation-keeps-money-as-credit.md) | Cancelling keeps the money as credit; no manual reversals (supersedes 0008) |
 
 ## Current state
 
@@ -78,9 +79,9 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Dish catalog: price per size and allowed modifiers (admin screens, with unit and integration tests)
 - [x] Weekly menu: offerings per day, stock or pre-order, draft and publish (admin screens, with unit and integration tests)
 - [x] Orders placed by the admin: immutable, price snapshot, stock checked with row locks, pay on the spot or noted on the account (admin screens, with unit and integration tests)
-- [x] Order cancellation (separate record plus ledger reversals) and duplicating an order (admin screens, with unit and integration tests)
+- [x] Order cancellation (separate record; charge and discounts reversed, payment kept as credit) and duplicating an order (admin screens, with unit and integration tests)
 - [x] Discounts and courtesies (on the balance or on an order), promotional prices per day, clearance sales from a week's leftovers (admin screens, with unit and integration tests)
-- [x] Client account ledger and balance calculation (payments, adjustments, reversals; admin screens, with unit and integration tests)
+- [x] Client account ledger and balance calculation (payments and adjustments; admin screens, with unit and integration tests)
 - [x] Authentication and authorization: e-mail login, ADMIN / CLIENT roles on URLs and services, access links to create a login or reset a password, sessions ended on deactivation (with unit and integration tests)
 - [x] Customer home page with the open balance
 - [ ] Customer screens: statement and order history
