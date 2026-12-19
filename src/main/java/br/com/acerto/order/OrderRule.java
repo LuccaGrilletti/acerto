@@ -1,0 +1,27 @@
+package br.com.acerto.order;
+
+/**
+ * Business rules of orders, each with the message shown to the admin when broken.
+ */
+public enum OrderRule {
+
+    CLIENT_INACTIVE("Este cliente está desativado"),
+    EMPTY_ORDER("Adicione pelo menos um item ao pedido"),
+    OFFERING_NOT_FOUND("Um dos pratos escolhidos não está mais no cardápio"),
+    MENU_NOT_PUBLISHED("Só é possível pedir de um cardápio publicado"),
+    OFFERING_NOT_ON_DATE("Todos os itens precisam ser do dia do pedido"),
+    INVALID_QUANTITY("A quantidade de cada item precisa estar entre 1 e " + OrderItem.MAX_QUANTITY),
+    OPTION_NOT_ALLOWED("Este prato não permite um dos modificadores escolhidos"),
+    CONFLICTING_OPTIONS("\"Só mistura\" já vem sem feijão; escolha só uma das opções"),
+    OUT_OF_STOCK("Não há marmitas suficientes");
+
+    private final String message;
+
+    OrderRule(String message) {
+        this.message = message;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+}
