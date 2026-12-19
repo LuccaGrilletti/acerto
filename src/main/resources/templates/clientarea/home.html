@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Minha conta</title>
+</head>
+<body>
+    <div th:replace="~{fragments/session :: logout}"></div>
+
+    <h1 th:text="|Olá, ${home.clientName}!|">Olá!</h1>
+
+    <p th:if="${home.owes()}"
+       th:text="|Você deve R$ ${#numbers.formatDecimal(home.balance, 1, 'POINT', 2, 'COMMA')}|">Você deve</p>
+    <p th:if="${home.hasCredit()}"
+       th:text="|Você tem crédito de R$ ${#numbers.formatDecimal(home.balance.abs(), 1, 'POINT', 2, 'COMMA')}|">Crédito</p>
+    <p th:unless="${home.owes() or home.hasCredit()}">Sua conta está em dia.</p>
+</body>
+</html>

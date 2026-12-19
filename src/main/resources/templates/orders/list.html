@@ -5,6 +5,8 @@
     <title>Pedidos</title>
 </head>
 <body>
+    <div th:replace="~{fragments/session :: logout}"></div>
+
     <h1 th:text="|Pedidos de ${#temporals.format(date, 'EEEE, dd/MM/yyyy')}|">Pedidos</h1>
 
     <p>

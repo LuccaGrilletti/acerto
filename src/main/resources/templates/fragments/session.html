@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+    <!-- Logout is a POST with the CSRF token, so another site cannot log the user out. -->
+    <form th:fragment="logout" th:action="@{/logout}" method="post">
+        <span sec:authentication="name">usuario@exemplo.com</span>
+        <button type="submit">Sair</button>
+    </form>
+</body>
+</html>

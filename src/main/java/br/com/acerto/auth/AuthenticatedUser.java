@@ -25,7 +25,7 @@ public final class AuthenticatedUser implements UserDetails, CredentialsContaine
     private final boolean enabled;
     private String passwordHash;
 
-    AuthenticatedUser(UUID userId, UUID clientId, String email, Role role, boolean enabled, String passwordHash) {
+    public AuthenticatedUser(UUID userId, UUID clientId, String email, Role role, boolean enabled, String passwordHash) {
         this.userId = Objects.requireNonNull(userId);
         this.clientId = clientId;
         this.email = Objects.requireNonNull(email);
