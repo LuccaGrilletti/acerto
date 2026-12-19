@@ -17,6 +17,7 @@
     </form>
 
     <p th:if="${message}" th:text="${message}"></p>
+    <p th:if="${error}" th:text="${error}"></p>
 
     <p><a th:href="@{/admin/orders/new(date=${date})}">Novo pedido para este dia</a></p>
 
@@ -36,6 +37,7 @@
                 <th>Itens</th>
                 <th>Total</th>
                 <th>Pagamento</th>
+                <th>Ações</th>
             </tr>
         </thead>
         <tbody>
@@ -50,10 +52,24 @@
                     </ul>
                 </td>
                 <td th:text="|R$ ${#numbers.formatDecimal(order.total, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</td>
-                <td th:text="${order.paidOnTheSpot} ? 'Pago na hora' : 'Anotado na conta'">Pago na hora</td>
+                <td th:with="cancellation=${cancellations.get(order.id)}">
+                    <span th:text="${order.paidOnTheSpot} ? 'Pago na hora' : 'Anotado na conta'">Pago na hora</span>
+                    <th:block th:if="${cancellation}">
+                        <br><strong>Cancelado</strong>: <span th:text="${cancellation.reason}">motivo</span>
+                        <span th:if="${cancellation.chargeReversedBefore}">(cobrança já estornada antes)</span>
+                    </th:block>
+                </td>
+                <td>
+                    <form th:unless="${cancellations.containsKey(order.id)}" method="post"
+                          th:action="@{/admin/orders/{id}/cancel(id=${order.id})}">
+                        <input type="text" name="reason" placeholder="Motivo do cancelamento" maxlength="200" required>
+                        <button type="submit">Cancelar</button>
+                    </form>
+                    <a th:href="@{/admin/orders/new(from=${order.id})}">Duplicar</a>
+                </td>
             </tr>
             <tr th:if="${#lists.isEmpty(orders)}">
-                <td colspan="4">Nenhum pedido para este dia.</td>
+                <td colspan="5">Nenhum pedido para este dia.</td>
             </tr>
         </tbody>
     </table>

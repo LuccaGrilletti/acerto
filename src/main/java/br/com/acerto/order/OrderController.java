@@ -13,6 +13,7 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -25,6 +26,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Controller
@@ -48,21 +50,54 @@ public class OrderController {
                        Model model) {
         LocalDate day = date != null ? date : LocalDate.now(clock);
         List<Order> orders = orderService.listOn(day);
+        Map<UUID, OrderCancellation> cancellations = orderService.cancellationsOf(
+                orders.stream().map(Order::getId).toList());
         model.addAttribute("date", day);
         model.addAttribute("orders", orders);
+        model.addAttribute("cancellations", cancellations);
         model.addAttribute("clientNames", clientService.list().stream()
                 .collect(Collectors.toMap(Client::getId, Client::getName)));
-        model.addAttribute("production", production(orders));
+        model.addAttribute("production", production(orders.stream()
+                .filter(order -> !cancellations.containsKey(order.getId()))
+                .toList()));
         return LIST_VIEW;
     }
 
+    /**
+     * New order form. With {@code from}, it starts as a copy of that order (same client, day and
+     * items) for the admin to edit before confirming; the original is not changed.
+     */
     @GetMapping("/new")
     public String newForm(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                          @RequestParam(required = false) UUID from,
                           Model model) {
-        OrderForm form = new OrderForm();
-        form.setDate(date != null ? date : LocalDate.now(clock));
+        OrderForm form;
+        if (from != null) {
+            form = OrderForm.copyOf(orderService.get(from));
+        } else {
+            form = new OrderForm();
+            form.setDate(date != null ? date : LocalDate.now(clock));
+        }
         model.addAttribute("form", form);
         return showForm(form.getDate(), model);
+    }
+
+    @PostMapping("/{id}/cancel")
+    public String cancel(@PathVariable UUID id,
+                         @RequestParam(required = false) String reason,
+                         RedirectAttributes redirect) {
+        Order order = orderService.get(id);
+        try {
+            OrderCancellation cancellation = orderService.cancel(id, reason);
+            redirect.addFlashAttribute("message", cancellation.isChargeReversedBefore()
+                    ? "Pedido cancelado (a cobrança já tinha sido estornada antes)"
+                    : order.isPaidOnTheSpot()
+                    ? "Pedido cancelado; pagamento estornado para devolução ao cliente"
+                    : "Pedido cancelado; cobrança retirada da conta");
+        } catch (OrderRuleException e) {
+            redirect.addFlashAttribute("error", e.getUserMessage());
+        }
+        return "redirect:/admin/orders?date=" + order.getDeliveryDate();
     }
 
     @PostMapping

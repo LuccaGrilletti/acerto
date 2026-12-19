@@ -21,6 +21,16 @@ public class OrderItemForm {
     private Integer quantity = 1;
     private Set<DishOption> options = EnumSet.noneOf(DishOption.class);
 
+    static OrderItemForm copyOf(OrderItem item) {
+        OrderItemForm row = new OrderItemForm();
+        row.setChoice(item.getOffering().getId() + ":" + item.getSize().name());
+        row.setQuantity(item.getQuantity());
+        row.setOptions(item.getOptions().isEmpty()
+                ? EnumSet.noneOf(DishOption.class)
+                : EnumSet.copyOf(item.getOptions()));
+        return row;
+    }
+
     public boolean isFilled() {
         return choice != null && !choice.isBlank();
     }

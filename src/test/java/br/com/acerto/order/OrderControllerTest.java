@@ -30,10 +30,15 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasProperty;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.ArgumentMatchers.any;
@@ -288,5 +293,105 @@ class OrderControllerTest {
                 .andExpect(redirectedUrl("/login"));
 
         verify(orderService, never()).listOn(any());
+    }
+
+    private Order savedOrder(boolean paid) {
+        Order order = order(paid);
+        ReflectionTestUtils.setField(order, "id", UUID.randomUUID());
+        return order;
+    }
+
+    @Test
+    @DisplayName("Shows a cancelled order with its reason, without cancel action, and leaves it out of production")
+    void showsCancelledOrder() throws Exception {
+        Order active = savedOrder(true);
+        Order cancelled = savedOrder(false);
+        OrderCancellation cancellation = OrderCancellation.of(cancelled, "Cliente viajou", null, null, NOW);
+        when(orderService.listOn(MONDAY)).thenReturn(List.of(active, cancelled));
+        when(orderService.cancellationsOf(any())).thenReturn(Map.of(cancelled.getId(), cancellation));
+        when(clientService.list()).thenReturn(List.of(jane));
+
+        mvc.perform(get("/admin/orders"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Cancelado</strong>: <span>Cliente viajou</span>")))
+                .andExpect(content().string(containsString("(cobrança já estornada antes)")))
+                .andExpect(content().string(containsString("/admin/orders/" + active.getId() + "/cancel")))
+                .andExpect(content().string(not(
+                        containsString("/admin/orders/" + cancelled.getId() + "/cancel"))))
+                .andExpect(content().string(containsString("/admin/orders/new?from=" + cancelled.getId())))
+                .andExpect(content().string(containsString("2x Nhoque G</li>")));
+    }
+
+    @Test
+    @DisplayName("Cancels an order paid on the spot and explains the payment was reversed")
+    void cancelsPaidOrder() throws Exception {
+        Order order = savedOrder(true);
+        when(orderService.get(order.getId())).thenReturn(order);
+        when(orderService.cancel(order.getId(), "Cliente viajou"))
+                .thenReturn(OrderCancellation.of(order, "Cliente viajou", UUID.randomUUID(), UUID.randomUUID(), NOW));
+
+        mvc.perform(post("/admin/orders/{id}/cancel", order.getId()).with(csrf()).param("reason", "Cliente viajou"))
+                .andExpect(redirectedUrl("/admin/orders?date=2026-12-21"))
+                .andExpect(flash().attribute("message", "Pedido cancelado; pagamento estornado para devolução ao cliente"));
+    }
+
+    @Test
+    @DisplayName("Says when the charge had already been reversed before cancelling")
+    void cancelsOrderWithChargeReversedBefore() throws Exception {
+        Order order = savedOrder(false);
+        when(orderService.get(order.getId())).thenReturn(order);
+        when(orderService.cancel(order.getId(), "Cortesia"))
+                .thenReturn(OrderCancellation.of(order, "Cortesia", null, null, NOW));
+
+        mvc.perform(post("/admin/orders/{id}/cancel", order.getId()).with(csrf()).param("reason", "Cortesia"))
+                .andExpect(flash().attribute("message", "Pedido cancelado (a cobrança já tinha sido estornada antes)"));
+    }
+
+    @Test
+    @DisplayName("Explains a refused cancellation")
+    void explainsRefusedCancellation() throws Exception {
+        Order order = savedOrder(false);
+        when(orderService.get(order.getId())).thenReturn(order);
+        when(orderService.cancel(any(), any())).thenThrow(new OrderRuleException(OrderRule.ALREADY_CANCELLED));
+
+        mvc.perform(post("/admin/orders/{id}/cancel", order.getId()).with(csrf()).param("reason", "De novo"))
+                .andExpect(redirectedUrl("/admin/orders?date=2026-12-21"))
+                .andExpect(flash().attribute("error", "Este pedido já foi cancelado"));
+    }
+
+    @Test
+    @DisplayName("Returns 404 when cancelling an unknown order")
+    void returnsNotFoundForUnknownOrder() throws Exception {
+        UUID unknown = UUID.randomUUID();
+        when(orderService.get(unknown)).thenThrow(new OrderNotFoundException(unknown));
+
+        mvc.perform(post("/admin/orders/{id}/cancel", unknown).with(csrf()).param("reason", "Erro"))
+                .andExpect(status().isNotFound());
+
+        verify(orderService, never()).cancel(any(), any());
+    }
+
+    @Test
+    @DisplayName("Duplicating fills a new form with the order's client, day, items and pay-later choice")
+    void duplicatesOrder() throws Exception {
+        Order order = savedOrder(false);
+        when(orderService.get(order.getId())).thenReturn(order);
+        stubForm();
+
+        mvc.perform(get("/admin/orders/new").param("from", order.getId().toString()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("orders/form"))
+                .andExpect(model().attribute("form", allOf(
+                        hasProperty("clientId", is(JANE_ID)),
+                        hasProperty("date", is(MONDAY)),
+                        hasProperty("payLater", is(true)))))
+                .andExpect(content().string(containsString(
+                        "value=\"" + NHOQUE_OFFERING + ":LARGE\" selected=\"selected\"")))
+                .andExpect(content().string(containsString(
+                        "value=\"" + PANQUECA_OFFERING + ":SMALL\" selected=\"selected\"")))
+                .andExpect(content().string(containsString(
+                        "value=\"WITHOUT_BEANS\" id=\"items0.options1\" name=\"items[0].options\" checked=\"checked\"")))
+                .andExpect(content().string(not(containsString(
+                        "name=\"items[1].options\" checked=\"checked\""))));
     }
 }

@@ -37,6 +37,23 @@ public class OrderForm {
 
     private PaymentMethod paymentMethod;
 
+    /**
+     * A new form filled from an existing order: same client, day, items and settlement choice.
+     * The payment method is left for the admin to pick again. Keeps at least the usual empty rows.
+     */
+    static OrderForm copyOf(Order order) {
+        OrderForm form = new OrderForm();
+        form.setDate(order.getDeliveryDate());
+        form.setClientId(order.getClientId());
+        form.setPayLater(!order.isPaidOnTheSpot());
+        List<OrderItemForm> rows = new ArrayList<>(order.getItems().stream().map(OrderItemForm::copyOf).toList());
+        while (rows.size() < ITEM_ROWS) {
+            rows.add(new OrderItemForm());
+        }
+        form.setItems(rows);
+        return form;
+    }
+
     @AssertTrue(message = "Adicione pelo menos um item")
     public boolean isAnyItemFilled() {
         return items.stream().anyMatch(OrderItemForm::isFilled);
