@@ -19,7 +19,7 @@
             <li th:each="offering : ${offerings}">
                 <span th:text="${offering.dish.name}">Prato</span>
                 &middot;
-                <span th:text="${offering.saleMode.label}">Quantidade fixa</span>
+                <span th:text="${offering.clearance} ? 'Saldão' : ${offering.saleMode.label}">Quantidade fixa</span>
                 <span th:if="${offering.saleMode.name() == 'STOCK'}"
                       th:text="|(P: ${offering.smallQuantity}, G: ${offering.largeQuantity})|">(P: 10, G: 5)</span>
                 <span th:if="${offering.saleMode.name() == 'PRE_ORDER'}"
@@ -95,6 +95,8 @@
             <button type="submit">Publicar cardápio</button>
         </form>
     </section>
+
+    <p><a th:href="@{/admin/menus/{id}/clearance(id=${menu.id})}">Montar saldão com as sobras desta semana</a></p>
 
     <p><a th:href="@{/admin/menus}">Voltar aos cardápios</a></p>
 </body>

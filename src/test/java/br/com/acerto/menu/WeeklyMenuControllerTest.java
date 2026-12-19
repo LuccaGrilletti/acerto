@@ -346,4 +346,17 @@ class WeeklyMenuControllerTest {
                 .andExpect(flash().attribute("error",
                         "Preço promocional inválido: use valores maiores que zero, com até duas casas decimais"));
     }
+
+    @Test
+    @DisplayName("Labels clearance offerings and links to building a clearance from the week")
+    void showsClearance() throws Exception {
+        WeeklyMenu menu = menuWithOfferings();
+        menu.publish();
+        menu.addClearanceOffering(MONDAY.plusDays(5), dish("Picadinho"), 2, 3, new BigDecimal("12"), new BigDecimal("15"));
+        when(menuService.get(MENU_ID)).thenReturn(menu);
+
+        mvc.perform(get("/admin/menus/{id}", MENU_ID))
+                .andExpect(content().string(containsString("Saldão")))
+                .andExpect(content().string(containsString("/admin/menus/" + MENU_ID + "/clearance")));
+    }
 }
