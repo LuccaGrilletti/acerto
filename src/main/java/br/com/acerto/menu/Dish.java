@@ -85,6 +85,13 @@ public class Dish {
         return options.contains(option);
     }
 
+    public BigDecimal priceFor(MealSize size) {
+        return switch (size) {
+            case SMALL -> priceSmall;
+            case LARGE -> priceLarge;
+        };
+    }
+
     /** Validates everything first, so a rejected update leaves the dish untouched. */
     private void apply(String name, String description, BigDecimal priceSmall, BigDecimal priceLarge,
                        Set<DishOption> options) {

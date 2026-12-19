@@ -186,4 +186,13 @@ class DishTest {
         dish.activate();
         assertTrue(dish.isActive());
     }
+
+    @Test
+    @DisplayName("Gives the price of each size")
+    void pricePerSize() {
+        Dish dish = nhoque();
+
+        assertEquals(new BigDecimal("20.00"), dish.priceFor(MealSize.SMALL));
+        assertEquals(new BigDecimal("25.50"), dish.priceFor(MealSize.LARGE));
+    }
 }

@@ -76,6 +76,25 @@ public class MenuOffering {
         return new MenuOffering(menu, date, dish, SaleMode.PRE_ORDER, null, null, orderDeadline);
     }
 
+    /** Orders can only be placed on offerings of a published menu. */
+    public boolean isOrderable() {
+        return weeklyMenu.getStatus() == MenuStatus.PUBLISHED;
+    }
+
+    /** Fixed stock of a size, or null for pre-order (no fixed limit). */
+    public Integer stockFor(MealSize size) {
+        if (saleMode != SaleMode.STOCK) {
+            return null;
+        }
+        return size == MealSize.SMALL ? smallQuantity : largeQuantity;
+    }
+
+    /** Whether {@code requested} more meals fit, given what was already ordered. Pre-orders always fit. */
+    public boolean hasStockFor(MealSize size, long alreadyOrdered, long requested) {
+        Integer stock = stockFor(size);
+        return stock == null || alreadyOrdered + requested <= stock;
+    }
+
     boolean offers(LocalDate date, Dish other) {
         return this.date.equals(date) && isDish(other);
     }

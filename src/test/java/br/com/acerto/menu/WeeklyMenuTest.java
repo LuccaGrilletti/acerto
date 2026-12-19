@@ -250,4 +250,32 @@ class WeeklyMenuTest {
 
         assertThrows(UnsupportedOperationException.class, () -> menu.getOfferings().clear());
     }
+
+    @Test
+    @DisplayName("Offerings become orderable only when the menu is published")
+    void orderableOnlyWhenPublished() {
+        WeeklyMenu menu = WeeklyMenu.startingOn(MONDAY);
+        MenuOffering offering = menu.addStockOffering(MONDAY, dish("Nhoque"), 5, 5);
+        assertFalse(offering.isOrderable());
+
+        menu.publish();
+
+        assertTrue(offering.isOrderable());
+    }
+
+    @Test
+    @DisplayName("Stock offerings limit each size; pre-orders have no limit")
+    void checksStockPerSize() {
+        WeeklyMenu menu = WeeklyMenu.startingOn(MONDAY);
+        MenuOffering stock = menu.addStockOffering(MONDAY, dish("Nhoque"), 3, 0);
+        MenuOffering preOrder = menu.addPreOrderOffering(WEDNESDAY, dish("Panqueca"), TUESDAY_NIGHT);
+
+        assertEquals(3, stock.stockFor(MealSize.SMALL));
+        assertEquals(0, stock.stockFor(MealSize.LARGE));
+        assertTrue(stock.hasStockFor(MealSize.SMALL, 1, 2));
+        assertFalse(stock.hasStockFor(MealSize.SMALL, 2, 2));
+        assertFalse(stock.hasStockFor(MealSize.LARGE, 0, 1));
+        assertNull(preOrder.stockFor(MealSize.LARGE));
+        assertTrue(preOrder.hasStockFor(MealSize.LARGE, 1000, 1000));
+    }
 }
