@@ -311,7 +311,7 @@ class OrderControllerTest {
     void showsCancelledOrder() throws Exception {
         Order active = savedOrder(true);
         Order cancelled = savedOrder(false);
-        OrderCancellation cancellation = OrderCancellation.of(cancelled, "Cliente viajou", null, null, NOW);
+        OrderCancellation cancellation = OrderCancellation.of(cancelled, "Cliente viajou", UUID.randomUUID(), NOW);
         when(orderService.listOn(MONDAY)).thenReturn(List.of(active, cancelled));
         when(orderService.cancellationsOf(any())).thenReturn(Map.of(cancelled.getId(), cancellation));
         when(clientService.list()).thenReturn(List.of(jane));
@@ -319,7 +319,6 @@ class OrderControllerTest {
         mvc.perform(get("/admin/orders"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Cancelado</strong>: <span>Cliente viajou</span>")))
-                .andExpect(content().string(containsString("(cobrança já estornada antes)")))
                 .andExpect(content().string(containsString("/admin/orders/" + active.getId() + "/cancel")))
                 .andExpect(content().string(not(
                         containsString("/admin/orders/" + cancelled.getId() + "/cancel"))))
@@ -328,28 +327,17 @@ class OrderControllerTest {
     }
 
     @Test
-    @DisplayName("Cancels an order paid on the spot and explains the payment was reversed")
+    @DisplayName("Cancels an order paid on the spot and explains the payment stays as credit")
     void cancelsPaidOrder() throws Exception {
         Order order = savedOrder(true);
         when(orderService.get(order.getId())).thenReturn(order);
         when(orderService.cancel(order.getId(), "Cliente viajou"))
-                .thenReturn(OrderCancellation.of(order, "Cliente viajou", UUID.randomUUID(), UUID.randomUUID(), NOW));
+                .thenReturn(OrderCancellation.of(order, "Cliente viajou", UUID.randomUUID(), NOW));
 
         mvc.perform(post("/admin/orders/{id}/cancel", order.getId()).with(csrf()).param("reason", "Cliente viajou"))
                 .andExpect(redirectedUrl("/admin/orders?date=2026-12-21"))
-                .andExpect(flash().attribute("message", "Pedido cancelado; pagamento estornado para devolução ao cliente"));
-    }
-
-    @Test
-    @DisplayName("Says when the charge had already been reversed before cancelling")
-    void cancelsOrderWithChargeReversedBefore() throws Exception {
-        Order order = savedOrder(false);
-        when(orderService.get(order.getId())).thenReturn(order);
-        when(orderService.cancel(order.getId(), "Cortesia"))
-                .thenReturn(OrderCancellation.of(order, "Cortesia", null, null, NOW));
-
-        mvc.perform(post("/admin/orders/{id}/cancel", order.getId()).with(csrf()).param("reason", "Cortesia"))
-                .andExpect(flash().attribute("message", "Pedido cancelado (a cobrança já tinha sido estornada antes)"));
+                .andExpect(flash().attribute("message",
+                        "Pedido cancelado; o valor pago continua na conta do cliente como crédito"));
     }
 
     @Test

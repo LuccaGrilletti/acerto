@@ -109,32 +109,29 @@ class AccountControllerTest {
     }
 
     @Test
-    @DisplayName("Shows the statement with signed amounts, payment method and reversal state")
+    @DisplayName("Shows the statement with signed amounts, payment method and cancelled charges, with no reversal action")
     void showsStatement() throws Exception {
         AccountEntry charge = saved(AccountEntry.charge(JANE_ID, new BigDecimal("30"), "Pedido 1", NOW), ENTRY_ID);
         AccountEntry payment = saved(AccountEntry.payment(JANE_ID, new BigDecimal("50"), PaymentMethod.PIX,
                 TODAY.minusDays(2), null, NOW), UUID.randomUUID());
-        AccountEntry reversal = saved(AccountEntry.reversalOf(payment, "PIX não caiu", NOW), UUID.randomUUID());
+        AccountEntry reversal = saved(AccountEntry.reversalOf(charge, "Pedido cancelado: viajou", NOW), UUID.randomUUID());
         when(clientService.get(JANE_ID)).thenReturn(client(JANE_ID, "Jane Doe", "11999990000"));
         when(account.statement(JANE_ID)).thenReturn(
-                new AccountStatement(new BigDecimal("30.00"), List.of(reversal, charge, payment)));
+                new AccountStatement(new BigDecimal("-50.00"), List.of(reversal, charge, payment)));
 
         mvc.perform(get("/admin/accounts/{id}", JANE_ID))
                 .andExpect(status().isOk())
                 .andExpect(view().name("accounts/statement"))
                 .andExpect(content().string(containsString("Conta de Jane Doe")))
-                .andExpect(content().string(containsString("Deve R$ 30,00")))
+                .andExpect(content().string(containsString("Crédito de R$ 50,00")))
                 .andExpect(content().string(containsString("+ R$ 30,00")))
                 .andExpect(content().string(containsString("- R$ 50,00")))
                 .andExpect(content().string(containsString("(PIX)")))
-                .andExpect(content().string(containsString("(estornado)")))
+                .andExpect(content().string(containsString("Cancelamento")))
+                .andExpect(content().string(containsString("(cancelado)")))
                 .andExpect(content().string(containsString("16/12/2026")))
-                .andExpect(content().string(containsString(
-                        "/admin/accounts/" + JANE_ID + "/entries/" + ENTRY_ID + "/reverse")))
-                .andExpect(content().string(not(containsString(
-                        "/entries/" + payment.getId() + "/reverse"))))
-                .andExpect(content().string(not(containsString(
-                        "/entries/" + reversal.getId() + "/reverse"))))
+                .andExpect(content().string(not(containsString("/reverse"))))
+                .andExpect(content().string(not(containsString("Estornar"))))
                 .andExpect(model().attribute("paymentForm",
                         hasProperty("paidOn", is(TODAY))));
     }
@@ -245,35 +242,13 @@ class AccountControllerTest {
     }
 
     @Test
-    @DisplayName("Reverses an entry of the client and returns to the statement")
-    void reversesEntry() throws Exception {
+    @DisplayName("No longer reverses entries by hand: payments stay as credit (ADR-0011)")
+    void offersNoManualReversal() throws Exception {
         mvc.perform(post("/admin/accounts/{id}/entries/{entryId}/reverse", JANE_ID, ENTRY_ID).with(csrf())
                         .param("reason", "Lançado errado"))
-                .andExpect(redirectedUrl("/admin/accounts/" + JANE_ID))
-                .andExpect(flash().attribute("message", "Lançamento estornado"));
+                .andExpect(status().is4xxClientError());
 
-        verify(account).reverse(JANE_ID, ENTRY_ID, "Lançado errado");
-    }
-
-    @Test
-    @DisplayName("Explains a refused reversal")
-    void explainsRefusedReversal() throws Exception {
-        when(account.reverse(any(), any(), any())).thenThrow(new AccountRuleException(AccountRule.ALREADY_REVERSED));
-
-        mvc.perform(post("/admin/accounts/{id}/entries/{entryId}/reverse", JANE_ID, ENTRY_ID).with(csrf())
-                        .param("reason", "De novo"))
-                .andExpect(redirectedUrl("/admin/accounts/" + JANE_ID))
-                .andExpect(flash().attribute("error", "Este lançamento já foi estornado"));
-    }
-
-    @Test
-    @DisplayName("Returns 404 when reversing an entry that is not the client's")
-    void returnsNotFoundForForeignEntry() throws Exception {
-        when(account.reverse(any(), any(), any())).thenThrow(new AccountEntryNotFoundException(ENTRY_ID));
-
-        mvc.perform(post("/admin/accounts/{id}/entries/{entryId}/reverse", JOHN_ID, ENTRY_ID).with(csrf())
-                        .param("reason", "Erro"))
-                .andExpect(status().isNotFound());
+        verify(account, never()).reverse(any(), any(), any());
     }
 
     @Test

@@ -68,7 +68,6 @@
                     <span th:text="${order.paidOnTheSpot} ? 'Pago na hora' : 'Anotado na conta'">Pago na hora</span>
                     <th:block th:if="${cancellation}">
                         <br><strong>Cancelado</strong>: <span th:text="${cancellation.reason}">motivo</span>
-                        <span th:if="${cancellation.chargeReversedBefore}">(cobrança já estornada antes)</span>
                     </th:block>
                 </td>
                 <td>

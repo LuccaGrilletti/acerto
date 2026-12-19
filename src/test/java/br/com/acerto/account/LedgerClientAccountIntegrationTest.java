@@ -124,35 +124,37 @@ class LedgerClientAccountIntegrationTest {
     }
 
     @Test
-    @DisplayName("A reversal restores the balance and marks the entry as reversed")
-    void reversesEntry() {
-        account.charge(jane, new BigDecimal("30.00"), "Pedido 1");
-        AccountEntry payment = account.receivePayment(jane, new BigDecimal("30.00"), PaymentMethod.PIX, today, null);
+    @DisplayName("Reversing a charge restores the balance and marks it as reversed; the payment stays as credit")
+    void reversesCharge() {
+        AccountEntry charge = account.charge(jane, new BigDecimal("30.00"), "Pedido 1");
+        account.receivePayment(jane, new BigDecimal("30.00"), PaymentMethod.PIX, today, null);
 
-        assertFalse(account.isReversed(payment.getId()));
-
-        AccountEntry reversal = account.reverse(jane, payment.getId(), "PIX não caiu");
-
-        assertTrue(account.isReversed(payment.getId()));
+        AccountEntry reversal = account.reverse(jane, charge.getId(), "Pedido cancelado: viajou");
 
         AccountStatement statement = account.statement(jane);
-        assertEquals(new BigDecimal("30.00"), statement.balance());
-        assertEquals(payment.getId(), reversal.getReversesEntryId());
-        AccountEntry storedPayment = statement.entries().stream()
-                .filter(e -> e.getId().equals(payment.getId())).findFirst().orElseThrow();
-        assertTrue(statement.isReversed(storedPayment));
-        assertFalse(statement.canReverse(storedPayment));
+        assertEquals(new BigDecimal("-30.00"), statement.balance());
+        assertEquals(charge.getId(), reversal.getReversesEntryId());
+        AccountEntry storedCharge = statement.entries().stream()
+                .filter(e -> e.getId().equals(charge.getId())).findFirst().orElseThrow();
+        assertTrue(statement.isReversed(storedCharge));
     }
 
     @Test
-    @DisplayName("Rejects reversing an entry twice or reversing a reversal")
+    @DisplayName("Rejects reversing an entry twice, a reversal, a payment or an adjustment")
     void rejectsInvalidReversals() {
         AccountEntry charge = account.charge(jane, new BigDecimal("30.00"), "Pedido 1");
         AccountEntry reversal = account.reverse(jane, charge.getId(), "Pedido cancelado");
+        AccountEntry payment = account.receivePayment(jane, new BigDecimal("10.00"), PaymentMethod.PIX, today, null);
+        AccountEntry adjustment = account.adjust(jane, new BigDecimal("5.00"), "Faltou cobrar a entrega");
 
         assertRule(AccountRule.ALREADY_REVERSED, () -> account.reverse(jane, charge.getId(), "De novo"));
-        assertRule(AccountRule.CANNOT_REVERSE_REVERSAL, () -> account.reverse(jane, reversal.getId(), "Desfazer"));
-        assertEquals(new BigDecimal("0.00"), account.balance(jane));
+        assertRule(AccountRule.ONLY_CHARGES_AND_DISCOUNTS_REVERSIBLE,
+                () -> account.reverse(jane, reversal.getId(), "Desfazer"));
+        assertRule(AccountRule.ONLY_CHARGES_AND_DISCOUNTS_REVERSIBLE,
+                () -> account.reverse(jane, payment.getId(), "Devolver"));
+        assertRule(AccountRule.ONLY_CHARGES_AND_DISCOUNTS_REVERSIBLE,
+                () -> account.reverse(jane, adjustment.getId(), "Errado"));
+        assertEquals(new BigDecimal("-5.00"), account.balance(jane));
     }
 
     @Test
@@ -244,7 +246,7 @@ class LedgerClientAccountIntegrationTest {
         account.charge(jane, new BigDecimal("100.00"), "Pedido");
         AccountEntry discount = account.grantDiscount(jane, new BigDecimal("20.00"), "Promo");
 
-        account.reverse(jane, discount.getId(), "Lançado por engano");
+        account.reverse(jane, discount.getId(), "Pedido cancelado");
 
         AccountStatement statement = account.statement(jane);
         assertEquals(new BigDecimal("100.00"), statement.balance());

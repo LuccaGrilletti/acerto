@@ -184,40 +184,28 @@ class OrderTest {
     }
 
     @Test
-    @DisplayName("A cancellation keeps a trimmed reason and the reversals it created")
+    @DisplayName("A cancellation keeps a trimmed reason and the reversal of the charge")
     void createsCancellation() {
         Order order = savedOrder(UUID.randomUUID());
         UUID chargeReversal = UUID.randomUUID();
-        UUID paymentReversal = UUID.randomUUID();
 
-        OrderCancellation cancellation = OrderCancellation.of(order, "  Cliente viajou ", chargeReversal,
-                paymentReversal, NOW);
+        OrderCancellation cancellation = OrderCancellation.of(order, "  Cliente viajou ", chargeReversal, NOW);
 
         assertEquals(order.getId(), cancellation.getOrderId());
         assertEquals("Cliente viajou", cancellation.getReason());
         assertEquals(chargeReversal, cancellation.getChargeReversalId());
-        assertEquals(paymentReversal, cancellation.getPaymentReversalId());
-        assertFalse(cancellation.isChargeReversedBefore());
     }
 
     @Test
-    @DisplayName("A cancellation without a charge reversal means the charge was reversed before")
-    void recordsChargeReversedBefore() {
-        OrderCancellation cancellation = OrderCancellation.of(savedOrder(null), "Cortesia", null, null, NOW);
-
-        assertTrue(cancellation.isChargeReversedBefore());
-    }
-
-    @Test
-    @DisplayName("A cancellation needs a reason within the limit, and no payment reversal for an unpaid order")
+    @DisplayName("A cancellation needs a reason within the limit and the reversal of the charge")
     void rejectsInvalidCancellation() {
         Order unpaid = savedOrder(null);
+        UUID reversal = UUID.randomUUID();
 
-        assertRule(OrderRule.CANCELLATION_REASON_REQUIRED, () -> OrderCancellation.of(unpaid, " ", null, null, NOW));
+        assertRule(OrderRule.CANCELLATION_REASON_REQUIRED, () -> OrderCancellation.of(unpaid, " ", reversal, NOW));
         assertRule(OrderRule.CANCELLATION_REASON_TOO_LONG, () -> OrderCancellation.of(unpaid,
-                "a".repeat(OrderCancellation.REASON_MAX_LENGTH + 1), null, null, NOW));
-        assertThrows(IllegalArgumentException.class,
-                () -> OrderCancellation.of(unpaid, "Erro", null, UUID.randomUUID(), NOW));
+                "a".repeat(OrderCancellation.REASON_MAX_LENGTH + 1), reversal, NOW));
+        assertThrows(IllegalArgumentException.class, () -> OrderCancellation.of(unpaid, "Erro", null, NOW));
     }
 
     @Test

@@ -30,13 +30,12 @@ public interface ClientAccount {
     AccountEntry grantDiscount(UUID clientId, BigDecimal amount, String reason);
 
     /**
-     * Cancels one entry of the client with the opposite amount. Each entry can be reversed once.
-     * An entry of another client is treated as not found.
+     * Cancels a charge or discount of the client with the opposite amount, used when an order is
+     * cancelled (ADR-0011). Payments and adjustments cannot be reversed: money received stays as
+     * credit, and an adjustment is corrected with another. Each entry can be reversed once. An
+     * entry of another client is treated as not found.
      */
     AccountEntry reverse(UUID clientId, UUID entryId, String reason);
-
-    /** Whether the entry was already reversed. Lets callers skip it instead of failing. */
-    boolean isReversed(UUID entryId);
 
     /** What the client owes now: positive is a debt, negative a credit. */
     BigDecimal balance(UUID clientId);

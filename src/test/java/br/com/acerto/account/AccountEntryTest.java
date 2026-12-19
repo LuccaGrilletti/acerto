@@ -103,21 +103,39 @@ class AccountEntryTest {
     }
 
     @Test
-    @DisplayName("A reversal cancels the original with the opposite amount and points to it")
+    @DisplayName("A reversal cancels a charge with the opposite amount and points to it")
     void createsReversal() {
-        AccountEntry payment = saved(AccountEntry.payment(CLIENT, new BigDecimal("50"), PaymentMethod.PIX,
-                TODAY.minusDays(1), null, NOW.minusDays(1)));
+        AccountEntry charge = saved(AccountEntry.charge(CLIENT, new BigDecimal("50"), "Pedido", NOW.minusDays(1)));
 
-        AccountEntry reversal = AccountEntry.reversalOf(payment, "Lançado no cliente errado", NOW);
+        AccountEntry reversal = AccountEntry.reversalOf(charge, "Pedido cancelado: viajou", NOW);
 
         assertEquals(EntryType.REVERSAL, reversal.getType());
         assertTrue(reversal.isReversal());
         assertEquals(CLIENT, reversal.getClientId());
-        assertEquals(new BigDecimal("50.00"), reversal.getAmount());
-        assertEquals(payment.getId(), reversal.getReversesEntryId());
+        assertEquals(new BigDecimal("-50.00"), reversal.getAmount());
+        assertEquals(charge.getId(), reversal.getReversesEntryId());
         assertEquals(TODAY, reversal.getEffectiveDate());
         assertNull(reversal.getPaymentMethod());
-        assertEquals(0, payment.getAmount().add(reversal.getAmount()).signum());
+        assertEquals(0, charge.getAmount().add(reversal.getAmount()).signum());
+    }
+
+    @Test
+    @DisplayName("A discount can be reversed, when its order is cancelled")
+    void reversesDiscount() {
+        AccountEntry discount = saved(AccountEntry.discount(CLIENT, new BigDecimal("5"), "Cortesia", NOW));
+
+        assertEquals(new BigDecimal("5.00"), AccountEntry.reversalOf(discount, "Pedido cancelado", NOW).getAmount());
+    }
+
+    @Test
+    @DisplayName("Payments and adjustments are never reversed: money stays as credit (ADR-0011)")
+    void neverReversesPaymentsOrAdjustments() {
+        AccountEntry payment = saved(AccountEntry.payment(CLIENT, new BigDecimal("50"), PaymentMethod.PIX,
+                TODAY, null, NOW));
+        AccountEntry adjustment = saved(AccountEntry.adjustment(CLIENT, new BigDecimal("-10"), "Erro de digitação", NOW));
+
+        assertRule(AccountRule.ONLY_CHARGES_AND_DISCOUNTS_REVERSIBLE, () -> AccountEntry.reversalOf(payment, "Erro", NOW));
+        assertRule(AccountRule.ONLY_CHARGES_AND_DISCOUNTS_REVERSIBLE, () -> AccountEntry.reversalOf(adjustment, "Erro", NOW));
     }
 
     @Test
@@ -130,7 +148,7 @@ class AccountEntryTest {
         assertRule(AccountRule.REASON_REQUIRED, () -> AccountEntry.reversalOf(savedCharge, null, NOW));
 
         AccountEntry reversal = saved(AccountEntry.reversalOf(savedCharge, "Erro", NOW));
-        assertRule(AccountRule.CANNOT_REVERSE_REVERSAL, () -> AccountEntry.reversalOf(reversal, "Erro", NOW));
+        assertRule(AccountRule.ONLY_CHARGES_AND_DISCOUNTS_REVERSIBLE, () -> AccountEntry.reversalOf(reversal, "Erro", NOW));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package br.com.acerto.order;
 
 import br.com.acerto.TestcontainersConfiguration;
+import br.com.acerto.account.AccountEntry;
 import br.com.acerto.account.AccountRule;
 import br.com.acerto.account.AccountRuleException;
 import br.com.acerto.account.AccountStatement;
@@ -20,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
 import org.springframework.security.test.context.support.WithMockUser;
@@ -268,20 +270,31 @@ class OrderServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("Cancelling an order paid on the spot reverses charge and payment: the money goes back")
+    @DisplayName("Cancelling an order paid on the spot reverses only the charge: the payment becomes credit")
     void cancelsPaidOrder() {
         Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payNow(PaymentMethod.PIX));
 
         OrderCancellation cancellation = orderService.cancel(order.getId(), "Cliente viajou");
 
-        assertNotNull(cancellation.getChargeReversalId());
-        assertNotNull(cancellation.getPaymentReversalId());
         AccountStatement statement = account.statement(jane);
-        assertEquals(new BigDecimal("0.00"), statement.balance());
-        assertEquals(4, statement.entries().size());
-        assertTrue(statement.entries().stream()
-                .filter(e -> e.getType() == EntryType.REVERSAL)
-                .allMatch(e -> e.getDescription().equals("Pedido cancelado: Cliente viajou")));
+        assertEquals(new BigDecimal("-50.00"), statement.balance());
+        assertEquals(3, statement.entries().size());
+        AccountEntry reversal = statement.entries().stream()
+                .filter(e -> e.getType() == EntryType.REVERSAL).findFirst().orElseThrow();
+        assertEquals(cancellation.getChargeReversalId(), reversal.getId());
+        assertEquals(order.getChargeEntryId(), reversal.getReversesEntryId());
+        assertEquals("Pedido cancelado: Cliente viajou", reversal.getDescription());
+    }
+
+    @Test
+    @DisplayName("The credit left by a cancellation pays the next order")
+    void creditPaysNextOrder() {
+        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payNow(PaymentMethod.PIX));
+        orderService.cancel(order.getId(), "Cliente viajou");
+
+        order(jane, nhoqueMonday, MealSize.LARGE, 1, Settlement.payLater());
+
+        assertEquals(new BigDecimal("-25.00"), account.balance(jane));
     }
 
     @Test
@@ -291,7 +304,7 @@ class OrderServiceIntegrationTest {
 
         OrderCancellation cancellation = orderService.cancel(order.getId(), "Pediu errado");
 
-        assertNull(cancellation.getPaymentReversalId());
+        assertNotNull(cancellation.getChargeReversalId());
         assertEquals(new BigDecimal("0.00"), account.balance(jane));
     }
 
@@ -308,30 +321,18 @@ class OrderServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("A charge already reversed through the account (a courtesy) is not reversed again")
-    void skipsChargeReversedBefore() {
-        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payLater());
-        account.reverse(jane, order.getChargeEntryId(), "Cortesia: ajudou na entrega");
+    @DisplayName("The database refuses new cancellations that reverse a payment or keep the charge")
+    void databaseKeepsPaymentOnCancellation() {
+        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payNow(PaymentMethod.PIX));
 
-        OrderCancellation cancellation = orderService.cancel(order.getId(), "Não vai buscar");
-
-        assertTrue(cancellation.isChargeReversedBefore());
-        assertNull(cancellation.getChargeReversalId());
-        assertEquals(new BigDecimal("0.00"), account.balance(jane));
-        assertEquals(2, account.statement(jane).entries().size());
-    }
-
-    @Test
-    @DisplayName("Only the entry not yet reversed is reversed when the payment was reversed before")
-    void reversesOnlyWhatIsLeft() {
-        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payNow(PaymentMethod.CASH));
-        account.reverse(jane, order.getPaymentEntryId(), "Dinheiro devolvido na hora");
-
-        OrderCancellation cancellation = orderService.cancel(order.getId(), "Cancelado");
-
-        assertNotNull(cancellation.getChargeReversalId());
-        assertNull(cancellation.getPaymentReversalId());
-        assertEquals(new BigDecimal("0.00"), account.balance(jane));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "INSERT INTO order_cancellations (id, order_id, reason, cancelled_at) VALUES (?, ?, 'x', LOCALTIMESTAMP)",
+                UUID.randomUUID(), order.getId()));
+        AccountEntry chargeReversal = account.reverse(jane, order.getChargeEntryId(), "Pedido cancelado");
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "INSERT INTO order_cancellations (id, order_id, reason, cancelled_at, charge_reversal_id, payment_reversal_id) "
+                        + "VALUES (?, ?, 'x', LOCALTIMESTAMP, ?, ?)",
+                UUID.randomUUID(), order.getId(), chargeReversal.getId(), chargeReversal.getId()));
     }
 
     @Test

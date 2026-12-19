@@ -91,11 +91,9 @@ public class OrderController {
                          RedirectAttributes redirect) {
         Order order = orderService.get(id);
         try {
-            OrderCancellation cancellation = orderService.cancel(id, reason);
-            redirect.addFlashAttribute("message", cancellation.isChargeReversedBefore()
-                    ? "Pedido cancelado (a cobrança já tinha sido estornada antes)"
-                    : order.isPaidOnTheSpot()
-                    ? "Pedido cancelado; pagamento estornado para devolução ao cliente"
+            orderService.cancel(id, reason);
+            redirect.addFlashAttribute("message", order.isPaidOnTheSpot()
+                    ? "Pedido cancelado; o valor pago continua na conta do cliente como crédito"
                     : "Pedido cancelado; cobrança retirada da conta");
         } catch (OrderRuleException e) {
             redirect.addFlashAttribute("error", e.getUserMessage());

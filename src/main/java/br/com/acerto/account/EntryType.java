@@ -8,8 +8,12 @@ public enum EntryType {
     PAYMENT("Pagamento"),
     /** A correction in either direction, always with a reason. */
     ADJUSTMENT("Ajuste"),
-    /** Cancels one earlier entry with the opposite amount. */
-    REVERSAL("Estorno"),
+    /**
+     * Cancels one earlier charge or discount with the opposite amount, when its order is cancelled
+     * (ADR-0011). Payments are never reversed: money stays as credit. Older rows may reverse other
+     * types, from before that decision.
+     */
+    REVERSAL("Cancelamento"),
     /** A courtesy or discount granted by the admin; lowers what the client owes, with a reason. */
     DISCOUNT("Desconto");
 

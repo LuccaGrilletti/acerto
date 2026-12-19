@@ -27,7 +27,6 @@
                 <th>Tipo</th>
                 <th>Descrição</th>
                 <th>Valor</th>
-                <th>Ações</th>
             </tr>
         </thead>
         <tbody>
@@ -36,22 +35,15 @@
                 <td>
                     <span th:text="${entry.type.label}">Tipo</span>
                     <span th:if="${entry.paymentMethod}" th:text="|(${entry.paymentMethod.label})|">(PIX)</span>
-                    <span th:if="${statement.isReversed(entry)}">(estornado)</span>
+                    <span th:if="${statement.isReversed(entry)}">(cancelado)</span>
                 </td>
                 <td th:text="${entry.description}">Descrição</td>
                 <td th:text="|${entry.amount.signum() > 0 ? '+' : '-'} R$ ${#numbers.formatDecimal(entry.amount.abs(), 1, 'POINT', 2, 'COMMA')}|">
                     + R$ 0,00
                 </td>
-                <td>
-                    <form th:if="${statement.canReverse(entry)}" method="post"
-                          th:action="@{/admin/accounts/{clientId}/entries/{entryId}/reverse(clientId=${client.id},entryId=${entry.id})}">
-                        <input type="text" name="reason" placeholder="Motivo do estorno" required>
-                        <button type="submit">Estornar</button>
-                    </form>
-                </td>
             </tr>
             <tr th:if="${#lists.isEmpty(statement.entries())}">
-                <td colspan="5">Nenhum lançamento.</td>
+                <td colspan="4">Nenhum lançamento.</td>
             </tr>
         </tbody>
     </table>

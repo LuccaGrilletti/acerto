@@ -88,12 +88,6 @@ class LedgerClientAccount implements ClientAccount {
         }
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public boolean isReversed(UUID entryId) {
-        return repository.existsByReversesEntryId(entryId);
-    }
-
     // Admins read any account; a customer only their own (ADR-0010). Everything else is admin-only.
     @PreAuthorize("hasRole('ADMIN') or (hasRole('CLIENT') and principal.actsFor(#clientId))")
     @Override

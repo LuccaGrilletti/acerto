@@ -92,10 +92,10 @@ public class OrderService {
     }
 
     /**
-     * Cancels a whole order, at any time (the admin decides, ADR-0008). Reverses the charge and,
-     * if paid on the spot, the payment (the money goes back to the client). An entry already
-     * reversed through the account, such as a courtesy, is skipped instead of reversed twice.
-     * Stock is freed because remaining stock ignores cancelled orders.
+     * Cancels a whole order, at any time (the admin decides, ADR-0011). Reverses the charge and the
+     * discounts given on the order; a payment stays in the account, so money received becomes
+     * credit or pays other debts, and never goes back. Stock is freed because remaining stock
+     * ignores cancelled orders.
      */
     @Transactional
     public OrderCancellation cancel(UUID orderId, String reason) {
@@ -105,16 +105,13 @@ public class OrderService {
             throw new OrderRuleException(OrderRule.ALREADY_CANCELLED);
         }
         String reversalReason = "Pedido cancelado: " + validReason;
-        UUID chargeReversal = reverseUnlessReversed(order.getClientId(), order.getChargeEntryId(), reversalReason);
-        UUID paymentReversal = order.isPaidOnTheSpot()
-                ? reverseUnlessReversed(order.getClientId(), order.getPaymentEntryId(), reversalReason)
-                : null;
+        UUID chargeReversal = account.reverse(order.getClientId(), order.getChargeEntryId(), reversalReason).getId();
         // Discounts given on this order go too; otherwise they would linger as undue credit.
         discountRepository.findByOrderIdOrderByGrantedAt(orderId)
-                .forEach(discount -> reverseUnlessReversed(order.getClientId(), discount.getEntryId(), reversalReason));
+                .forEach(discount -> account.reverse(order.getClientId(), discount.getEntryId(), reversalReason));
         // The unique constraint on order_id stops a concurrent second cancellation; it fails and rolls back.
         return cancellationRepository.saveAndFlush(OrderCancellation.of(order, validReason, chargeReversal,
-                paymentReversal, LocalDateTime.now(clock)));
+                LocalDateTime.now(clock)));
     }
 
     /**
@@ -152,10 +149,12 @@ public class OrderService {
                 .collect(Collectors.groupingBy(OrderDiscount::getOrderId));
     }
 
-    /** Order total minus discounts on it that are still in effect (not reversed). */
+    /**
+     * Order total minus its discounts. Discounts are only reversed when the order is cancelled,
+     * and a cancelled order takes no discount, so every discount here is in effect.
+     */
     private BigDecimal undiscountedAmount(Order order) {
         BigDecimal discounted = discountRepository.findByOrderIdOrderByGrantedAt(order.getId()).stream()
-                .filter(discount -> !account.isReversed(discount.getEntryId()))
                 .map(OrderDiscount::getAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         return order.getTotal().subtract(discounted);
@@ -175,13 +174,6 @@ public class OrderService {
         }
         return cancellationRepository.findByOrderIdIn(orderIds).stream()
                 .collect(Collectors.toMap(OrderCancellation::getOrderId, Function.identity()));
-    }
-
-    private UUID reverseUnlessReversed(UUID clientId, UUID entryId, String reason) {
-        if (account.isReversed(entryId)) {
-            return null;
-        }
-        return account.reverse(clientId, entryId, reason).getId();
     }
 
     /** Orders to deliver on a day, in the order they were placed, with items loaded. */

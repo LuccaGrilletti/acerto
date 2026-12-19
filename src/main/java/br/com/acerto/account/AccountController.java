@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
@@ -120,20 +119,6 @@ public class AccountController {
             }
         }
         return showStatement(clientId, model);
-    }
-
-    @PostMapping("/{clientId}/entries/{entryId}/reverse")
-    public String reverse(@PathVariable UUID clientId,
-                          @PathVariable UUID entryId,
-                          @RequestParam(required = false) String reason,
-                          RedirectAttributes redirect) {
-        try {
-            account.reverse(clientId, entryId, reason);
-            redirect.addFlashAttribute("message", "Lançamento estornado");
-        } catch (AccountRuleException e) {
-            redirect.addFlashAttribute("error", e.getRule().getMessage());
-        }
-        return redirectToStatement(clientId);
     }
 
     private String showStatement(UUID clientId, Model model) {

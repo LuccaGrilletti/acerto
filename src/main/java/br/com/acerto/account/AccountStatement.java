@@ -31,9 +31,4 @@ public record AccountStatement(BigDecimal balance, List<AccountEntry> entries) {
     public boolean isReversed(AccountEntry entry) {
         return entries.stream().anyMatch(e -> entry.getId().equals(e.getReversesEntryId()));
     }
-
-    /** Reversals and entries already reversed cannot be reversed again. */
-    public boolean canReverse(AccountEntry entry) {
-        return !entry.isReversal() && !isReversed(entry);
-    }
 }

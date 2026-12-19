@@ -118,15 +118,17 @@ public class AccountEntry {
     }
 
     /**
-     * Cancels {@code original} with the opposite amount. Whether it was already reversed is checked
-     * by the caller (it needs the other entries) and backed by a unique constraint.
+     * Cancels a charge or discount with the opposite amount, when its order is cancelled (ADR-0011).
+     * Payments are never reversed, so money received always stays with the client as credit;
+     * adjustments are corrected with another adjustment. Whether the entry was already reversed is
+     * checked by the caller (it needs the other entries) and backed by a unique constraint.
      */
     public static AccountEntry reversalOf(AccountEntry original, String reason, LocalDateTime now) {
         if (original.getId() == null) {
             throw new IllegalArgumentException("Only a saved entry can be reversed");
         }
-        if (original.isReversal()) {
-            throw new AccountRuleException(AccountRule.CANNOT_REVERSE_REVERSAL);
+        if (original.getType() != EntryType.CHARGE && original.getType() != EntryType.DISCOUNT) {
+            throw new AccountRuleException(AccountRule.ONLY_CHARGES_AND_DISCOUNTS_REVERSIBLE);
         }
         return new AccountEntry(original.getClientId(), EntryType.REVERSAL, original.getAmount().negate(),
                 requireReason(reason), null, today(now), now, original.getId());
