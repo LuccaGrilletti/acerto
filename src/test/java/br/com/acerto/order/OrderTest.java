@@ -209,6 +209,30 @@ class OrderTest {
     }
 
     @Test
+    @DisplayName("A pickup is confirmed from the delivery day on, recording who confirmed")
+    void confirmsPickup() {
+        Order order = savedOrder(null);
+
+        assertRule(OrderRule.PICKUP_BEFORE_DELIVERY_DAY,
+                () -> OrderPickup.of(order, OrderActor.CLIENT, MONDAY.minusDays(1).atTime(23, 59)));
+        OrderPickup pickup = OrderPickup.of(order, OrderActor.CLIENT, MONDAY.atTime(12, 0));
+
+        assertEquals(order.getId(), pickup.getOrderId());
+        assertEquals(OrderActor.CLIENT, pickup.getConfirmedBy());
+        assertEquals(MONDAY.atTime(12, 0), pickup.getConfirmedAt());
+    }
+
+    @Test
+    @DisplayName("A cancellation records who cancelled, the admin by default")
+    void recordsWhoCancelled() {
+        Order order = savedOrder(null);
+
+        assertEquals(OrderActor.ADMIN, OrderCancellation.of(order, "Erro", UUID.randomUUID(), NOW).getCancelledBy());
+        assertEquals(OrderActor.CLIENT,
+                OrderCancellation.of(order, "Desisti", UUID.randomUUID(), OrderActor.CLIENT, NOW).getCancelledBy());
+    }
+
+    @Test
     @DisplayName("An item sold at a promotional price keeps both the charged and the full price")
     void itemSnapshotsPromotionalPrice() {
         WeeklyMenu menu = WeeklyMenu.startingOn(MONDAY.plusWeeks(1));

@@ -18,7 +18,10 @@ public enum OrderRule {
     CANCELLATION_REASON_REQUIRED("Informe o motivo do cancelamento"),
     ORDER_CANCELLED("Este pedido está cancelado"),
     DISCOUNT_EXCEEDS_ORDER("O desconto não pode ser maior do que o valor do pedido ainda sem desconto"),
-    CANCELLATION_REASON_TOO_LONG("Motivo muito longo (até " + OrderCancellation.REASON_MAX_LENGTH + " caracteres)");
+    CANCELLATION_REASON_TOO_LONG("Motivo muito longo (até " + OrderCancellation.REASON_MAX_LENGTH + " caracteres)"),
+    ALREADY_PICKED_UP("Este pedido já foi retirado"),
+    PICKUP_BEFORE_DELIVERY_DAY("A retirada só pode ser confirmada a partir do dia do pedido"),
+    CUSTOMER_DEADLINE_PASSED("O prazo para cancelar este pedido acabou; fale com a gente");
 
     private final String message;
 

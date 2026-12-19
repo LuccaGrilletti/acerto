@@ -40,21 +40,36 @@ public class OrderCancellation {
     @Column(name = "charge_reversal_id")
     private UUID chargeReversalId;
 
-    private OrderCancellation(UUID orderId, String reason, UUID chargeReversalId, LocalDateTime cancelledAt) {
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancelled_by", nullable = false, length = 10)
+    private OrderActor cancelledBy;
+
+    private OrderCancellation(UUID orderId, String reason, UUID chargeReversalId, OrderActor cancelledBy,
+                              LocalDateTime cancelledAt) {
         this.orderId = orderId;
         this.reason = reason;
         this.chargeReversalId = chargeReversalId;
+        this.cancelledBy = cancelledBy;
         this.cancelledAt = cancelledAt;
     }
 
+    /** A cancellation by the admin. */
     public static OrderCancellation of(Order order, String reason, UUID chargeReversalId, LocalDateTime now) {
+        return of(order, reason, chargeReversalId, OrderActor.ADMIN, now);
+    }
+
+    public static OrderCancellation of(Order order, String reason, UUID chargeReversalId, OrderActor cancelledBy,
+                                       LocalDateTime now) {
         if (order == null || order.getId() == null || now == null) {
             throw new IllegalArgumentException("A saved order and the time are required");
         }
         if (chargeReversalId == null) {
             throw new IllegalArgumentException("Cancelling reverses the order's charge");
         }
-        return new OrderCancellation(order.getId(), requireReason(reason), chargeReversalId, now);
+        if (cancelledBy == null) {
+            throw new IllegalArgumentException("Who cancelled is required");
+        }
+        return new OrderCancellation(order.getId(), requireReason(reason), chargeReversalId, cancelledBy, now);
     }
 
     /** Validated before anything is written, so a missing reason leaves the ledger untouched. */

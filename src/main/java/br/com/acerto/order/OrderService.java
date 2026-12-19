@@ -37,6 +37,9 @@ public class OrderService {
     private final OrderItemRepository itemRepository;
     private final OrderCancellationRepository cancellationRepository;
     private final OrderDiscountRepository discountRepository;
+    private final OrderPickupRepository pickupRepository;
+    private final OrderCanceller canceller;
+    private final CustomerDeadlinePolicy deadlinePolicy;
     private final ClientRepository clientRepository;
     private final MenuOfferingRepository offeringRepository;
     private final ClientService clientService;
@@ -99,19 +102,44 @@ public class OrderService {
      */
     @Transactional
     public OrderCancellation cancel(UUID orderId, String reason) {
-        String validReason = OrderCancellation.requireReason(reason);
-        Order order = get(orderId);
+        OrderCancellation.requireReason(reason);
+        Order order = orderRepository.lockById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
+        return canceller.cancel(order, reason, OrderActor.ADMIN);
+    }
+
+    /**
+     * Records that the customer picked the order up, for an order in the admin's queue (ADR-0012).
+     * The admin may also cancel it instead, through {@link #cancel}.
+     */
+    @Transactional
+    public OrderPickup confirmPickup(UUID orderId) {
+        Order order = orderRepository.lockById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
         if (cancellationRepository.existsByOrderId(orderId)) {
-            throw new OrderRuleException(OrderRule.ALREADY_CANCELLED);
+            throw new OrderRuleException(OrderRule.ORDER_CANCELLED);
         }
-        String reversalReason = "Pedido cancelado: " + validReason;
-        UUID chargeReversal = account.reverse(order.getClientId(), order.getChargeEntryId(), reversalReason).getId();
-        // Discounts given on this order go too; otherwise they would linger as undue credit.
-        discountRepository.findByOrderIdOrderByGrantedAt(orderId)
-                .forEach(discount -> account.reverse(order.getClientId(), discount.getEntryId(), reversalReason));
-        // The unique constraint on order_id stops a concurrent second cancellation; it fails and rolls back.
-        return cancellationRepository.saveAndFlush(OrderCancellation.of(order, validReason, chargeReversal,
-                LocalDateTime.now(clock)));
+        if (pickupRepository.existsByOrderId(orderId)) {
+            throw new OrderRuleException(OrderRule.ALREADY_PICKED_UP);
+        }
+        return pickupRepository.saveAndFlush(OrderPickup.of(order, OrderActor.ADMIN, LocalDateTime.now(clock)));
+    }
+
+    /**
+     * Orders whose customer deadline passed with neither a pickup nor a cancellation, oldest first:
+     * the admin checks who picked up and settles each one (ADR-0012).
+     */
+    @Transactional(readOnly = true)
+    public List<Order> unsettled() {
+        return orderRepository.findUnsettledUpTo(deadlinePolicy.lastClosedDay(LocalDateTime.now(clock)));
+    }
+
+    /** Pickups of the given orders, by order id; orders not picked up are absent. */
+    @Transactional(readOnly = true)
+    public Map<UUID, OrderPickup> pickupsOf(Collection<UUID> orderIds) {
+        if (orderIds.isEmpty()) {
+            return Map.of();
+        }
+        return pickupRepository.findByOrderIdIn(orderIds).stream()
+                .collect(Collectors.toMap(OrderPickup::getOrderId, Function.identity()));
     }
 
     /**

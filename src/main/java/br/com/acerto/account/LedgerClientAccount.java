@@ -66,6 +66,9 @@ class LedgerClientAccount implements ClientAccount {
         return repository.save(discount);
     }
 
+    // A customer cancelling their own order reverses its charge (ADR-0012). The ledger only reverses
+    // charges and discounts, and ClientOrders checks the deadline and the order's state first.
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('CLIENT') and principal.actsFor(#clientId))")
     @Override
     @Transactional
     public AccountEntry reverse(UUID clientId, UUID entryId, String reason) {
