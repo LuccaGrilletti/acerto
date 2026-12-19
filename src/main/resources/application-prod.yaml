@@ -1,0 +1,6 @@
+# Production: HTTPS is mandatory (ADR-0003), so the session cookie only travels over it.
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true

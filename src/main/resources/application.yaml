@@ -14,7 +14,21 @@ spring:
     locale: pt_BR
     locale-resolver: fixed
 
+server:
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        # Secure is set in the prod profile, where HTTPS is mandatory (ADR-0003).
+        http-only: true
+        same-site: lax
+
 acerto:
+  # First admin, created at startup only while no admin exists (ADR-0010). Set them through the
+  # environment (ACERTO_ADMIN_EMAIL, ACERTO_ADMIN_PASSWORD), never in this file.
+  admin:
+    email:
+    password:
   # Business time zone: "today" and "now" (deadlines, payment dates) are computed here.
   time-zone: America/Sao_Paulo
   menu:

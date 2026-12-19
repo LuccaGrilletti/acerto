@@ -1,0 +1,182 @@
+package br.com.acerto.auth;
+
+import br.com.acerto.TestcontainersConfiguration;
+import br.com.acerto.client.Client;
+import br.com.acerto.client.ClientRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
+import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
+import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+
+/**
+ * Form login against the real database and password encoder: e-mail lookup, roles, the
+ * deactivated-client rule and the database constraints on users. Commits for real, so tables are
+ * truncated before each test.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class AuthenticationIntegrationTest {
+
+    private static final String PASSWORD = "correct horse battery";
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private UserAccountRepository users;
+
+    @Autowired
+    private ClientRepository clients;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void cleanTables() {
+        jdbc.execute("TRUNCATE users, clients CASCADE");
+    }
+
+    private UserAccount saveAdmin(String email) {
+        return users.save(UserAccount.admin(email, passwordEncoder.encode(PASSWORD)));
+    }
+
+    private Client saveClientWithUser(String email) {
+        Client client = clients.save(Client.create("Jane Doe", "11999990000"));
+        users.save(UserAccount.forClient(client.getId(), email, passwordEncoder.encode(PASSWORD)));
+        return client;
+    }
+
+    @Test
+    @DisplayName("An admin logs in with e-mail and password, in any letter case")
+    void adminLogsIn() throws Exception {
+        saveAdmin("admin@example.com");
+
+        mvc.perform(formLogin().userParameter("email").user(" Admin@Example.com").password(PASSWORD))
+                .andExpect(authenticated().withRoles("ADMIN"))
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    @DisplayName("A customer logs in as a client user")
+    void clientLogsIn() throws Exception {
+        saveClientWithUser("jane@example.com");
+
+        mvc.perform(formLogin().userParameter("email").user("jane@example.com").password(PASSWORD))
+                .andExpect(authenticated().withRoles("CLIENT"));
+    }
+
+    @Test
+    @DisplayName("A wrong password and an unknown e-mail fail the same way")
+    void failuresLookTheSame() throws Exception {
+        saveAdmin("admin@example.com");
+
+        mvc.perform(formLogin().userParameter("email").user("admin@example.com").password("wrong password"))
+                .andExpect(unauthenticated())
+                .andExpect(redirectedUrl("/login?error"));
+        mvc.perform(formLogin().userParameter("email").user("nobody@example.com").password(PASSWORD))
+                .andExpect(unauthenticated())
+                .andExpect(redirectedUrl("/login?error"));
+    }
+
+    @Test
+    @DisplayName("A deactivated client cannot log in, and the failure looks like any other")
+    void deactivatedClientCannotLogIn() throws Exception {
+        Client client = saveClientWithUser("jane@example.com");
+        client.deactivate();
+        clients.save(client);
+
+        mvc.perform(formLogin().userParameter("email").user("jane@example.com").password(PASSWORD))
+                .andExpect(unauthenticated())
+                .andExpect(redirectedUrl("/login?error"));
+    }
+
+    @Test
+    @DisplayName("Stores a BCrypt hash, never the password")
+    void storesHash() {
+        UserAccount admin = saveAdmin("admin@example.com");
+
+        String stored = jdbc.queryForObject("SELECT password_hash FROM users WHERE id = ?", String.class, admin.getId());
+        assertTrue(stored.startsWith("{bcrypt}"));
+        assertFalse(stored.contains(PASSWORD));
+    }
+
+    @Test
+    @DisplayName("The database refuses the same e-mail in another letter case")
+    void emailIsUniqueIgnoringCase() {
+        saveAdmin("admin@example.com");
+
+        // Raw SQL skips the application's normalization, so only the index stands in the way.
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "INSERT INTO users (id, email, password_hash, role) VALUES (?, 'Admin@Example.com', 'x', 'ADMIN')",
+                UUID.randomUUID()));
+    }
+
+    @Test
+    @DisplayName("The database refuses an admin with a client and a client user without one")
+    void roleMatchesClient() {
+        Client client = clients.save(Client.create("Jane Doe", "11999990000"));
+
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "INSERT INTO users (id, email, password_hash, role, client_id) VALUES (?, 'a@example.com', 'x', 'ADMIN', ?)",
+                UUID.randomUUID(), client.getId()));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "INSERT INTO users (id, email, password_hash, role) VALUES (?, 'b@example.com', 'x', 'CLIENT')",
+                UUID.randomUUID()));
+    }
+
+    @Test
+    @DisplayName("The database refuses a second user for the same client")
+    void oneUserPerClient() {
+        Client client = saveClientWithUser("jane@example.com");
+
+        assertThrows(DataIntegrityViolationException.class, () ->
+                users.saveAndFlush(UserAccount.forClient(client.getId(), "other@example.com", "{bcrypt}x")));
+    }
+
+    @Test
+    @DisplayName("Bootstrap creates the first admin from configuration, and only while none exists")
+    void bootstrapsFirstAdmin() {
+        new AdminBootstrap(new AdminBootstrap.Properties("Owner@Example.com", PASSWORD), users, passwordEncoder).run(null);
+
+        UserAccount admin = users.findByEmail("owner@example.com").orElseThrow();
+        assertEquals(Role.ADMIN, admin.getRole());
+        assertTrue(passwordEncoder.matches(PASSWORD, admin.passwordHash()));
+
+        new AdminBootstrap(new AdminBootstrap.Properties("second@example.com", PASSWORD), users, passwordEncoder).run(null);
+        assertEquals(1, users.count());
+    }
+
+    @Test
+    @DisplayName("Bootstrap does nothing without configuration and refuses a weak password")
+    void bootstrapNeedsConfiguration() {
+        new AdminBootstrap(new AdminBootstrap.Properties(null, null), users, passwordEncoder).run(null);
+        assertEquals(0, users.count());
+
+        AdminBootstrap weak = new AdminBootstrap(new AdminBootstrap.Properties("owner@example.com", "short"), users,
+                passwordEncoder);
+        assertThrows(WeakPasswordException.class, () -> weak.run(null));
+        assertEquals(0, users.count());
+    }
+}
