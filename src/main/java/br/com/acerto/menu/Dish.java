@@ -1,12 +1,12 @@
 package br.com.acerto.menu;
 
+import br.com.acerto.shared.Money;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -25,8 +25,7 @@ public class Dish {
 
     static final int NAME_MAX_LENGTH = 120;
     static final int DESCRIPTION_MAX_LENGTH = 500;
-    /** NUMERIC(10, 2) leaves 8 digits before the decimal point. */
-    static final int PRICE_INTEGER_DIGITS = 8;
+    static final int PRICE_INTEGER_DIGITS = Money.INTEGER_DIGITS;
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -131,21 +130,6 @@ public class Dish {
     }
 
     private static BigDecimal requirePrice(BigDecimal price, String label) {
-        if (price == null) {
-            throw new IllegalArgumentException(label + " is required");
-        }
-        if (price.signum() <= 0) {
-            throw new IllegalArgumentException(label + " must be positive");
-        }
-        BigDecimal scaled;
-        try {
-            scaled = price.setScale(2, RoundingMode.UNNECESSARY);
-        } catch (ArithmeticException e) {
-            throw new IllegalArgumentException(label + " must have at most two decimal places");
-        }
-        if (scaled.precision() - scaled.scale() > PRICE_INTEGER_DIGITS) {
-            throw new IllegalArgumentException(label + " is too large");
-        }
-        return scaled;
+        return Money.requirePositive(price, label);
     }
 }
