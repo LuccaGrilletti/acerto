@@ -1,0 +1,112 @@
+package br.com.acerto.account;
+
+import br.com.acerto.client.ClientNotFoundException;
+import br.com.acerto.client.ClientRepository;
+import br.com.acerto.shared.Money;
+import lombok.RequiredArgsConstructor;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+/**
+ * {@link ClientAccount} backed by the append-only {@code account_entries} table (ADR-0001).
+ */
+@Service
+@RequiredArgsConstructor
+class LedgerClientAccount implements ClientAccount {
+
+    private static final String REVERSES_CONSTRAINT = "uq_account_entries_reverses";
+
+    private final AccountEntryRepository repository;
+    private final ClientRepository clientRepository;
+    private final Clock clock;
+
+    @Override
+    @Transactional
+    public AccountEntry charge(UUID clientId, BigDecimal amount, String description) {
+        requireClient(clientId);
+        return repository.save(AccountEntry.charge(clientId, amount, description, now()));
+    }
+
+    @Override
+    @Transactional
+    public AccountEntry receivePayment(UUID clientId, BigDecimal amount, PaymentMethod method, LocalDate paidOn,
+                                       String description) {
+        requireClient(clientId);
+        return repository.save(AccountEntry.payment(clientId, amount, method, paidOn, description, now()));
+    }
+
+    @Override
+    @Transactional
+    public AccountEntry adjust(UUID clientId, BigDecimal signedAmount, String reason) {
+        requireClient(clientId);
+        return repository.save(AccountEntry.adjustment(clientId, signedAmount, reason, now()));
+    }
+
+    @Override
+    @Transactional
+    public AccountEntry reverse(UUID entryId, String reason) {
+        AccountEntry original = repository.findById(entryId)
+                .orElseThrow(() -> new AccountEntryNotFoundException(entryId));
+        if (repository.existsByReversesEntryId(entryId)) {
+            throw new AccountRuleException(AccountRule.ALREADY_REVERSED);
+        }
+        AccountEntry reversal = AccountEntry.reversalOf(original, reason, now());
+        try {
+            return repository.saveAndFlush(reversal);
+        } catch (DataIntegrityViolationException e) {
+            // Two reversals of the same entry at the same time: the unique constraint decides.
+            if (e.getCause() instanceof ConstraintViolationException cve
+                    && REVERSES_CONSTRAINT.equals(cve.getConstraintName())) {
+                throw new AccountRuleException(AccountRule.ALREADY_REVERSED);
+            }
+            throw e;
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BigDecimal balance(UUID clientId) {
+        requireClient(clientId);
+        return money(repository.balanceOf(clientId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AccountStatement statement(UUID clientId) {
+        requireClient(clientId);
+        return new AccountStatement(money(repository.balanceOf(clientId)),
+                repository.findByClientIdOrderByEffectiveDateDescRecordedAtDesc(clientId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, BigDecimal> balances() {
+        return repository.balances().stream().collect(Collectors.toUnmodifiableMap(
+                AccountEntryRepository.ClientBalance::getClientId, b -> money(b.getBalance())));
+    }
+
+    private void requireClient(UUID clientId) {
+        if (clientId == null || !clientRepository.existsById(clientId)) {
+            throw new ClientNotFoundException(clientId);
+        }
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock);
+    }
+
+    /** Sums come back with whatever scale the database picks; always show two decimals. */
+    private static BigDecimal money(BigDecimal value) {
+        return value.setScale(Money.SCALE);
+    }
+}

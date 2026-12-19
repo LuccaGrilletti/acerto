@@ -1,0 +1,37 @@
+package br.com.acerto.account;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * The client account as the rest of the system sees it (ADR-0001). Callers never touch the ledger
+ * storage, so the implementation can change (for example, the event-sourcing experiment) without
+ * changing orders or screens. Every method joins the caller's transaction, so an order and its
+ * charge commit or roll back together.
+ */
+public interface ClientAccount {
+
+    /** Appends something the client owes, such as an order. {@code amount} is positive. */
+    AccountEntry charge(UUID clientId, BigDecimal amount, String description);
+
+    /** Records money received on {@code paidOn}. {@code amount} is positive; paying more than owed leaves a credit. */
+    AccountEntry receivePayment(UUID clientId, BigDecimal amount, PaymentMethod method, LocalDate paidOn,
+                                String description);
+
+    /** Corrects the balance: positive increases what the client owes, negative decreases it. */
+    AccountEntry adjust(UUID clientId, BigDecimal signedAmount, String reason);
+
+    /** Cancels one entry with the opposite amount. Each entry can be reversed once. */
+    AccountEntry reverse(UUID entryId, String reason);
+
+    /** What the client owes now: positive is a debt, negative a credit. */
+    BigDecimal balance(UUID clientId);
+
+    /** Balance and every entry of one client, most recent first. */
+    AccountStatement statement(UUID clientId);
+
+    /** Balance of every client that has entries; clients without entries are absent (balance zero). */
+    Map<UUID, BigDecimal> balances();
+}

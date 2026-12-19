@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
 import java.util.UUID;
@@ -33,9 +34,13 @@ class ClientServiceIntegrationTest {
     @Autowired
     private ClientRepository repository;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @BeforeEach
     void cleanTable() {
-        repository.deleteAll();
+        // Account entries reference clients and cannot be deleted (append-only), so TRUNCATE.
+        jdbc.execute("TRUNCATE clients CASCADE");
     }
 
     @Test
