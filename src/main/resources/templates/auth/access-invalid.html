@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Link inválido</title>
+</head>
+<body>
+    <h1>Link inválido</h1>
+
+    <!-- Same page whether the link never existed, was used, replaced or expired (ADR-0010). -->
+    <p>Este link não funciona mais: ele já foi usado, foi substituído por um mais novo ou expirou.</p>
+    <p>Peça um novo link pelo WhatsApp.</p>
+    <p><a th:href="@{/login}">Ir para a página de entrada</a></p>
+</body>
+</html>

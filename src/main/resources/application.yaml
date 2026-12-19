@@ -29,6 +29,9 @@ acerto:
   admin:
     email:
     password:
+  access-link:
+    # How long a link sent to a client to create a login or set a new password keeps working.
+    validity: 48h
   # Business time zone: "today" and "now" (deadlines, payment dates) are computed here.
   time-zone: America/Sao_Paulo
   menu:

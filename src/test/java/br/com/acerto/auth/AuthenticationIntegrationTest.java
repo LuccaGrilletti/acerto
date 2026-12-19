@@ -17,6 +17,9 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -54,6 +57,15 @@ class AuthenticationIntegrationTest {
     private ClientService clientService;
 
     @Autowired
+    private AccessLinkService accessLinkService;
+
+    @Autowired
+    private AccessLinkRepository accessLinks;
+
+    @Autowired
+    private Clock clock;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -61,7 +73,7 @@ class AuthenticationIntegrationTest {
 
     @BeforeEach
     void cleanTables() {
-        jdbc.execute("TRUNCATE users, clients CASCADE");
+        jdbc.execute("TRUNCATE access_links, users, clients CASCADE");
     }
 
     private UserAccount saveAdmin(String email) {
@@ -131,6 +143,25 @@ class AuthenticationIntegrationTest {
 
         mvc.perform(get("/").session(session))
                 .andExpect(redirectedUrl("/login?expired"));
+    }
+
+    @Test
+    @DisplayName("A password reset ends the sessions opened with the old password")
+    void passwordResetEndsSessions() throws Exception {
+        Client client = saveClientWithUser("jane@example.com");
+        MockHttpSession session = (MockHttpSession) mvc
+                .perform(formLogin().userParameter("email").user("jane@example.com").password(PASSWORD))
+                .andReturn().getRequest().getSession(false);
+        String token = AccessTokens.generate();
+        accessLinks.save(AccessLink.issue(client.getId(), AccessTokens.hash(token), LocalDateTime.now(clock), Duration.ofHours(1)));
+
+        accessLinkService.redeem(token, null, "a brand new password");
+
+        mvc.perform(get("/").session(session)).andExpect(redirectedUrl("/login?expired"));
+        mvc.perform(formLogin().userParameter("email").user("jane@example.com").password(PASSWORD))
+                .andExpect(unauthenticated());
+        mvc.perform(formLogin().userParameter("email").user("jane@example.com").password("a brand new password"))
+                .andExpect(authenticated());
     }
 
     @Test

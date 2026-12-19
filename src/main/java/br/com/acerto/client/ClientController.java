@@ -1,5 +1,6 @@
 package br.com.acerto.client;
 
+import br.com.acerto.auth.ClientLogins;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.List;
 import java.util.UUID;
 
 @Controller
@@ -25,10 +27,13 @@ public class ClientController {
     private static final String DUPLICATE_PHONE_MESSAGE = "Já existe um cliente com este telefone";
 
     private final ClientService clientService;
+    private final ClientLogins clientLogins;
 
     @GetMapping
     public String list(Model model) {
-        model.addAttribute("clients", clientService.list());
+        List<Client> clients = clientService.list();
+        model.addAttribute("clients", clients);
+        model.addAttribute("logins", clientLogins.emailsByClient(clients.stream().map(Client::getId).toList()));
         return LIST_VIEW;
     }
 

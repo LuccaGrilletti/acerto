@@ -2,6 +2,8 @@ package br.com.acerto.client;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import br.com.acerto.auth.AccessLinkAdminController.ShownLink;
+import br.com.acerto.auth.ClientLogins;
 import br.com.acerto.auth.SecurityConfig;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -13,7 +15,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
@@ -46,6 +50,9 @@ class ClientControllerTest {
     @MockitoBean
     private ClientService clientService;
 
+    @MockitoBean
+    private ClientLogins clientLogins;
+
     private static Client client(String name, String phone) {
         Client client = Client.create(name, phone);
         ReflectionTestUtils.setField(client, "id", ID);
@@ -63,6 +70,33 @@ class ClientControllerTest {
                 .andExpect(content().string(containsString("Jane Doe")))
                 .andExpect(content().string(containsString("/admin/clients/" + ID + "/edit")))
                 .andExpect(content().string(containsString("/admin/clients/" + ID + "/deactivate")));
+    }
+
+    @Test
+    @DisplayName("Shows who can log in, and offers an access link or a new-password link")
+    void showsLogins() throws Exception {
+        when(clientService.list()).thenReturn(List.of(client("Jane Doe", "11999990000")));
+
+        mvc.perform(get("/admin/clients"))
+                .andExpect(content().string(containsString("Sem acesso")))
+                .andExpect(content().string(containsString("/admin/clients/" + ID + "/access-link")))
+                .andExpect(content().string(containsString("Gerar link de acesso")));
+
+        when(clientLogins.emailsByClient(List.of(ID))).thenReturn(Map.of(ID, "jane@example.com"));
+        mvc.perform(get("/admin/clients"))
+                .andExpect(content().string(containsString("jane@example.com")))
+                .andExpect(content().string(containsString("Gerar link de nova senha")));
+    }
+
+    @Test
+    @DisplayName("Shows an access link just issued, with its expiry")
+    void showsIssuedLink() throws Exception {
+        when(clientService.list()).thenReturn(List.of(client("Jane Doe", "11999990000")));
+        ShownLink link = new ShownLink(ID, "http://localhost/access/tok3n", LocalDateTime.of(2026, 12, 21, 10, 0), false);
+
+        mvc.perform(get("/admin/clients").flashAttr("accessLink", link))
+                .andExpect(content().string(containsString("value=\"http://localhost/access/tok3n\"")))
+                .andExpect(content().string(containsString("21/12/2026 10:00")));
     }
 
     @Test
