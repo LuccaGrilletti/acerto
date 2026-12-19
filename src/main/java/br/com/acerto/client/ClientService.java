@@ -1,6 +1,7 @@
 package br.com.acerto.client;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
@@ -17,6 +18,7 @@ public class ClientService {
     private static final String PHONE_CONSTRAINT = "uq_clients_phone";
 
     private final ClientRepository repository;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public Client register(String name, String phone) {
@@ -33,6 +35,7 @@ public class ClientService {
     @Transactional
     public void deactivate(UUID id) {
         get(id).deactivate();
+        events.publishEvent(new ClientDeactivated(id));
     }
 
     @Transactional

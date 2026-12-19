@@ -3,6 +3,7 @@ package br.com.acerto.auth;
 import br.com.acerto.TestcontainersConfiguration;
 import br.com.acerto.client.Client;
 import br.com.acerto.client.ClientRepository;
+import br.com.acerto.client.ClientService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -24,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 
 /**
@@ -46,6 +49,9 @@ class AuthenticationIntegrationTest {
 
     @Autowired
     private ClientRepository clients;
+
+    @Autowired
+    private ClientService clientService;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -110,6 +116,21 @@ class AuthenticationIntegrationTest {
         mvc.perform(formLogin().userParameter("email").user("jane@example.com").password(PASSWORD))
                 .andExpect(unauthenticated())
                 .andExpect(redirectedUrl("/login?error"));
+    }
+
+    @Test
+    @DisplayName("Deactivating a client ends the sessions already open")
+    void deactivationEndsSessions() throws Exception {
+        Client client = saveClientWithUser("jane@example.com");
+        MockHttpSession session = (MockHttpSession) mvc
+                .perform(formLogin().userParameter("email").user("jane@example.com").password(PASSWORD))
+                .andExpect(authenticated())
+                .andReturn().getRequest().getSession(false);
+
+        clientService.deactivate(client.getId());
+
+        mvc.perform(get("/").session(session))
+                .andExpect(redirectedUrl("/login?expired"));
     }
 
     @Test
