@@ -9,6 +9,10 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  web:
+    # Fixed so dates and day names render in Portuguese whatever the browser sends.
+    locale: pt_BR
+    locale-resolver: fixed
 
 acerto:
   menu:

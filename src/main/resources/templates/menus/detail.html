@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Cardápio da semana</title>
+</head>
+<body>
+    <h1 th:text="|Cardápio de ${#temporals.format(menu.weekStart, 'dd/MM')} a ${#temporals.format(menu.weekEnd, 'dd/MM/yyyy')}|">
+        Cardápio
+    </h1>
+    <p>Status: <strong th:text="${menu.status.label}">Rascunho</strong></p>
+
+    <p th:if="${message}" th:text="${message}"></p>
+    <p th:if="${error}" th:text="${error}"></p>
+
+    <section th:each="day : ${menu.days()}">
+        <h2 th:text="${#temporals.format(day, 'EEEE, dd/MM')}">segunda-feira, 21/12</h2>
+        <ul th:with="offerings=${menu.offeringsOn(day)}">
+            <li th:each="offering : ${offerings}">
+                <span th:text="${offering.dish.name}">Prato</span>
+                &middot;
+                <span th:text="${offering.saleMode.label}">Quantidade fixa</span>
+                <span th:if="${offering.saleMode.name() == 'STOCK'}"
+                      th:text="|(P: ${offering.smallQuantity}, G: ${offering.largeQuantity})|">(P: 10, G: 5)</span>
+                <span th:if="${offering.saleMode.name() == 'PRE_ORDER'}"
+                      th:text="|(encomendas até ${#temporals.format(offering.orderDeadline, 'dd/MM HH:mm')})|">
+                    (encomendas até 20/12 23:59)
+                </span>
+                <form th:if="${menu.draft}" method="post"
+                      th:action="@{/admin/menus/{id}/offerings/{offeringId}/remove(id=${menu.id},offeringId=${offering.id})}">
+                    <button type="submit">Remover</button>
+                </form>
+            </li>
+            <li th:if="${#lists.isEmpty(offerings)}">Nenhum prato neste dia.</li>
+        </ul>
+    </section>
+
+    <section th:if="${menu.draft}">
+        <h2>Adicionar prato</h2>
+        <form th:action="@{/admin/menus/{id}/offerings(id=${menu.id})}" th:object="${offeringForm}" method="post">
+            <p th:each="err : ${#fields.globalErrors()}" th:text="${err}"></p>
+
+            <label>Dia
+                <select th:field="*{date}">
+                    <option th:each="day : ${menu.days()}" th:value="${day}"
+                            th:text="${#temporals.format(day, 'EEEE, dd/MM')}">segunda-feira, 21/12</option>
+                </select>
+            </label>
+            <p th:if="${#fields.hasErrors('date')}" th:errors="*{date}"></p>
+
+            <label>Prato
+                <select th:field="*{dishId}">
+                    <option value="">Escolha...</option>
+                    <option th:each="dish : ${dishes}" th:value="${dish.id}" th:text="${dish.name}">Prato</option>
+                </select>
+            </label>
+            <p th:if="${#fields.hasErrors('dishId')}" th:errors="*{dishId}"></p>
+
+            <fieldset>
+                <legend>Venda</legend>
+                <label th:each="mode : ${saleModes}">
+                    <input type="radio" th:field="*{saleMode}" th:value="${mode}">
+                    <span th:text="${mode.label}">Modo</span>
+                </label>
+            </fieldset>
+            <p th:if="${#fields.hasErrors('saleMode')}" th:errors="*{saleMode}"></p>
+
+            <p>Quantidade fixa:</p>
+            <label>P <input type="number" min="0" th:field="*{smallQuantity}"></label>
+            <p th:if="${#fields.hasErrors('smallQuantity')}" th:errors="*{smallQuantity}"></p>
+            <label>G <input type="number" min="0" th:field="*{largeQuantity}"></label>
+            <p th:if="${#fields.hasErrors('largeQuantity')}" th:errors="*{largeQuantity}"></p>
+            <p th:if="${#fields.hasErrors('stockQuantitiesValid')}" th:errors="*{stockQuantitiesValid}"></p>
+            <p>Por encomenda: o prazo para encomendar é calculado automaticamente.</p>
+
+            <button type="submit">Adicionar</button>
+        </form>
+
+        <form th:action="@{/admin/menus/{id}/publish(id=${menu.id})}" method="post">
+            <button type="submit">Publicar cardápio</button>
+        </form>
+    </section>
+
+    <p><a th:href="@{/admin/menus}">Voltar aos cardápios</a></p>
+</body>
+</html>
