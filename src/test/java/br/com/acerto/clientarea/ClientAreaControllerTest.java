@@ -15,6 +15,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
@@ -66,6 +68,35 @@ class ClientAreaControllerTest {
         when(service.home(JANE)).thenReturn(new ClientHome("Jane Doe", BigDecimal.ZERO));
         mvc.perform(get("/client").with(user(JANE)))
                 .andExpect(content().string(containsString("Sua conta está em dia.")));
+    }
+
+    @Test
+    @DisplayName("Links the customer's orders and statement from the home page")
+    void linksAreas() throws Exception {
+        when(service.home(JANE)).thenReturn(new ClientHome("Jane Doe", BigDecimal.ZERO));
+
+        mvc.perform(get("/client").with(user(JANE)))
+                .andExpect(content().string(containsString("href=\"/client/orders\"")))
+                .andExpect(content().string(containsString("href=\"/client/statement\"")));
+    }
+
+    @Test
+    @DisplayName("Shows the statement lines with signed amounts and cancelled marks")
+    void showsStatement() throws Exception {
+        when(service.statement(JANE)).thenReturn(new ClientStatement(new BigDecimal("-25.00"), List.of(
+                new ClientStatement.Line(LocalDate.of(2026, 12, 21), "Pedido cancelado", new BigDecimal("-50.00"), false),
+                new ClientStatement.Line(LocalDate.of(2026, 12, 20), "Pedido para 21/12", new BigDecimal("50.00"), true),
+                new ClientStatement.Line(LocalDate.of(2026, 12, 20), "Pagamento (PIX)", new BigDecimal("-25.00"), false))));
+
+        mvc.perform(get("/client/statement").with(user(JANE)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("clientarea/statement"))
+                .andExpect(content().string(containsString("Você tem crédito de R$ 25,00")))
+                .andExpect(content().string(containsString("Pedido para 21/12")))
+                .andExpect(content().string(containsString("(cancelado)")))
+                .andExpect(content().string(containsString("+ R$ 50,00")))
+                .andExpect(content().string(containsString("- R$ 25,00")))
+                .andExpect(content().string(containsString("21/12/2026")));
     }
 
     @Test

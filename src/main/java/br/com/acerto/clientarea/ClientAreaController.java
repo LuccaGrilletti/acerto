@@ -21,4 +21,10 @@ public class ClientAreaController {
         model.addAttribute("home", service.home(user));
         return "clientarea/home";
     }
+
+    @GetMapping("/statement")
+    public String statement(@AuthenticationPrincipal AuthenticatedUser user, Model model) {
+        model.addAttribute("statement", service.statement(user));
+        return "clientarea/statement";
+    }
 }

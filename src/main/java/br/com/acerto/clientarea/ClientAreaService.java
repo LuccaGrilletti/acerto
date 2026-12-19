@@ -29,4 +29,11 @@ public class ClientAreaService {
         String name = clients.findById(clientId).orElseThrow(() -> new ClientNotFoundException(clientId)).getName();
         return new ClientHome(name, account.balance(clientId));
     }
+
+    /** The customer's own statement, with labels instead of the admin's reasons. */
+    @PreAuthorize("hasRole('CLIENT')")
+    @Transactional(readOnly = true)
+    public ClientStatement statement(AuthenticatedUser user) {
+        return ClientStatement.of(account.statement(user.requireClientId()));
+    }
 }
