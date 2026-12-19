@@ -18,4 +18,6 @@ public interface DishRepository extends JpaRepository<Dish, UUID> {
     @Override
     @EntityGraph(attributePaths = "options")
     Optional<Dish> findById(UUID id);
+
+    List<Dish> findByActiveTrueOrderByName();
 }

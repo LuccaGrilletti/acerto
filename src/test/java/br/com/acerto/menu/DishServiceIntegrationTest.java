@@ -39,8 +39,9 @@ class DishServiceIntegrationTest {
     private JdbcTemplate jdbc;
 
     @BeforeEach
-    void cleanTable() {
-        repository.deleteAll();
+    void cleanTables() {
+        // Menus reference dishes, so they go too (CASCADE also clears offerings and options).
+        jdbc.execute("TRUNCATE weekly_menus, dishes CASCADE");
     }
 
     @Test

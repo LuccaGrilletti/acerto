@@ -2,6 +2,7 @@ package br.com.acerto.menu;
 
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ public class DishService {
     private static final String NAME_CONSTRAINT = "uq_dishes_name";
 
     private final DishRepository repository;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public Dish register(String name, String description, BigDecimal priceSmall, BigDecimal priceLarge,
@@ -37,6 +39,7 @@ public class DishService {
     @Transactional
     public void deactivate(UUID id) {
         get(id).deactivate();
+        events.publishEvent(new DishDeactivated(id));
     }
 
     @Transactional
@@ -47,6 +50,12 @@ public class DishService {
     @Transactional(readOnly = true)
     public List<Dish> list() {
         return repository.findAll(Sort.by("name"));
+    }
+
+    /** Dishes that can go on a menu. */
+    @Transactional(readOnly = true)
+    public List<Dish> listActive() {
+        return repository.findByActiveTrueOrderByName();
     }
 
     @Transactional(readOnly = true)
