@@ -9,3 +9,10 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+
+acerto:
+  menu:
+    pre-order:
+      # Pre-orders for a day close at closing-time, days-before days earlier (business-local time).
+      days-before: 1
+      closing-time: "23:59"

@@ -1,0 +1,139 @@
+package br.com.acerto.menu;
+
+import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+/**
+ * The menu of one week (Monday to Sunday) and the aggregate root of its offerings: every change
+ * to an offering goes through here, so the week-wide rules hold. Editable only while a draft.
+ */
+@Entity
+@Table(name = "weekly_menus")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Getter
+public class WeeklyMenu {
+
+    private static final int DAYS_IN_WEEK = 7;
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(name = "week_start", nullable = false, unique = true)
+    private LocalDate weekStart;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private MenuStatus status;
+
+    @OneToMany(mappedBy = "weeklyMenu", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Getter(AccessLevel.NONE)
+    private List<MenuOffering> offerings = new ArrayList<>();
+
+    private WeeklyMenu(LocalDate weekStart) {
+        if (weekStart == null || weekStart.getDayOfWeek() != DayOfWeek.MONDAY) {
+            throw new MenuRuleException(MenuRule.WEEK_START_NOT_MONDAY);
+        }
+        this.weekStart = weekStart;
+        this.status = MenuStatus.DRAFT;
+    }
+
+    public static WeeklyMenu startingOn(LocalDate monday) {
+        return new WeeklyMenu(monday);
+    }
+
+    public MenuOffering addStockOffering(LocalDate date, Dish dish, int smallQuantity, int largeQuantity) {
+        checkCanOffer(date, dish);
+        return add(MenuOffering.stock(this, date, dish, smallQuantity, largeQuantity));
+    }
+
+    public MenuOffering addPreOrderOffering(LocalDate date, Dish dish, LocalDateTime orderDeadline) {
+        checkCanOffer(date, dish);
+        return add(MenuOffering.preOrder(this, date, dish, orderDeadline));
+    }
+
+    public void removeOffering(UUID offeringId) {
+        requireDraft();
+        boolean removed = offerings.removeIf(o -> o.getId() != null && o.getId().equals(offeringId));
+        if (!removed) {
+            throw new MenuRuleException(MenuRule.OFFERING_NOT_FOUND);
+        }
+    }
+
+    /**
+     * Drops a dish from this menu, used when the dish is deactivated. Published menus keep it,
+     * since customers may already rely on it; returns whether anything was removed.
+     */
+    public boolean dropDishIfDraft(UUID dishId) {
+        return isDraft() && offerings.removeIf(o -> o.isDish(dishId));
+    }
+
+    public void publish() {
+        requireDraft();
+        if (offerings.isEmpty()) {
+            throw new MenuRuleException(MenuRule.EMPTY_MENU);
+        }
+        this.status = MenuStatus.PUBLISHED;
+    }
+
+    public boolean isDraft() {
+        return status == MenuStatus.DRAFT;
+    }
+
+    public LocalDate getWeekEnd() {
+        return weekStart.plusDays(DAYS_IN_WEEK - 1L);
+    }
+
+    /** The seven days of the week, Monday first. */
+    public List<LocalDate> days() {
+        return Stream.iterate(weekStart, day -> day.plusDays(1)).limit(DAYS_IN_WEEK).toList();
+    }
+
+    /** Offerings of one day, ordered by dish name. */
+    public List<MenuOffering> offeringsOn(LocalDate day) {
+        return offerings.stream()
+                .filter(o -> o.getDate().equals(day))
+                .sorted(Comparator.comparing(o -> o.getDish().getName()))
+                .toList();
+    }
+
+    public List<MenuOffering> getOfferings() {
+        return Collections.unmodifiableList(offerings);
+    }
+
+    private void checkCanOffer(LocalDate date, Dish dish) {
+        requireDraft();
+        if (date == null || date.isBefore(weekStart) || date.isAfter(getWeekEnd())) {
+            throw new MenuRuleException(MenuRule.DATE_OUTSIDE_WEEK);
+        }
+        if (!dish.isActive()) {
+            throw new MenuRuleException(MenuRule.DISH_INACTIVE);
+        }
+        if (offerings.stream().anyMatch(o -> o.offers(date, dish))) {
+            throw new MenuRuleException(MenuRule.DISH_ALREADY_ON_DAY);
+        }
+    }
+
+    private void requireDraft() {
+        if (!isDraft()) {
+            throw new MenuRuleException(MenuRule.MENU_NOT_DRAFT);
+        }
+    }
+
+    private MenuOffering add(MenuOffering offering) {
+        offerings.add(offering);
+        return offering;
+    }
+}

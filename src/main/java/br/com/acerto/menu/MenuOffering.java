@@ -1,0 +1,91 @@
+package br.com.acerto.menu;
+
+import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+/**
+ * A dish offered on one day of a weekly menu. Created and removed only through {@link WeeklyMenu},
+ * which owns the rules that involve the whole week.
+ */
+@Entity
+@Table(name = "menu_offerings")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Getter
+public class MenuOffering {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "weekly_menu_id", nullable = false)
+    @Getter(AccessLevel.NONE)
+    private WeeklyMenu weeklyMenu;
+
+    @Column(name = "offering_date", nullable = false)
+    private LocalDate date;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "dish_id", nullable = false)
+    private Dish dish;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sale_mode", nullable = false, length = 20)
+    private SaleMode saleMode;
+
+    /** Fixed stock of P meals; null for pre-order. */
+    @Column(name = "small_quantity")
+    private Integer smallQuantity;
+
+    /** Fixed stock of G meals; null for pre-order. */
+    @Column(name = "large_quantity")
+    private Integer largeQuantity;
+
+    /** Last moment to place a pre-order, business-local; null for stock. */
+    @Column(name = "order_deadline")
+    private LocalDateTime orderDeadline;
+
+    private MenuOffering(WeeklyMenu weeklyMenu, LocalDate date, Dish dish, SaleMode saleMode,
+                         Integer smallQuantity, Integer largeQuantity, LocalDateTime orderDeadline) {
+        this.weeklyMenu = weeklyMenu;
+        this.date = date;
+        this.dish = dish;
+        this.saleMode = saleMode;
+        this.smallQuantity = smallQuantity;
+        this.largeQuantity = largeQuantity;
+        this.orderDeadline = orderDeadline;
+    }
+
+    static MenuOffering stock(WeeklyMenu menu, LocalDate date, Dish dish, int smallQuantity, int largeQuantity) {
+        if (smallQuantity < 0 || largeQuantity < 0 || smallQuantity + largeQuantity == 0) {
+            throw new MenuRuleException(MenuRule.INVALID_STOCK_QUANTITIES);
+        }
+        return new MenuOffering(menu, date, dish, SaleMode.STOCK, smallQuantity, largeQuantity, null);
+    }
+
+    static MenuOffering preOrder(WeeklyMenu menu, LocalDate date, Dish dish, LocalDateTime orderDeadline) {
+        if (orderDeadline == null || !orderDeadline.isBefore(date.plusDays(1).atStartOfDay())) {
+            throw new MenuRuleException(MenuRule.DEADLINE_AFTER_DAY);
+        }
+        return new MenuOffering(menu, date, dish, SaleMode.PRE_ORDER, null, null, orderDeadline);
+    }
+
+    boolean offers(LocalDate date, Dish other) {
+        return this.date.equals(date) && isDish(other);
+    }
+
+    /** Compares by id (safe with Hibernate proxies), or by reference for dishes not yet saved. */
+    boolean isDish(Dish other) {
+        return dish == other || (dish.getId() != null && dish.getId().equals(other.getId()));
+    }
+
+    boolean isDish(UUID dishId) {
+        return dish.getId() != null && dish.getId().equals(dishId);
+    }
+}
