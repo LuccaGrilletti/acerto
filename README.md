@@ -39,12 +39,13 @@ Design decisions:
 - **Prices are snapshotted** in each order item, so changing the menu never rewrites history.
 - **Menus are built from a dish catalog.** Each offering (a dish on a day) is sold either from fixed P/G stock or by pre-order until a configurable deadline (default 23:59 of the previous day). Menus are drafts until published ([ADR-0005](docs/adr/0005-weekly-menu-sale-modes.md)).
 - **Clients with history are deactivated, not removed.**
+- **Logins are users separate from clients.** The admin sends a client a single-use, expiring link over WhatsApp, and the client chooses their login e-mail and password there; the same kind of link resets a forgotten password. Only the link's hash is stored. Deactivating a client blocks the login and ends open sessions ([ADR-0010](docs/adr/0010-user-accounts-and-access-links.md)).
 
 ## Architecture
 
 - Packages are organized by feature (`client`, `menu`, `order`, `account`, ...), not by technical layer.
 - Pragmatic hexagonal approach: the JPA entity doubles as the domain model and carries its own invariants, and ports are introduced only at real boundaries, such as the client account and the payment gateway ([ADR-0002](docs/adr/0002-jpa-entity-as-domain-model.md)).
-- Authentication is session-based with Spring Security, with CSRF protection on; external webhooks are authenticated by signature, not by session ([ADR-0003](docs/adr/0003-session-based-authentication.md)).
+- Authentication is session-based with Spring Security, with CSRF protection on; external webhooks are authenticated by signature, not by session ([ADR-0003](docs/adr/0003-session-based-authentication.md)). Authorization is checked twice: on URL groups (`/admin/**`, `/client/**`) and with `@PreAuthorize` on the services, where a customer may read only their own account.
 - Business rules live in services and entities, never in controllers, so a REST layer can be added later without rework.
 - Schema is owned by Flyway; Hibernate runs with `ddl-auto: validate`.
 - Planned experiment: an event-sourced implementation of the client account with Axon Framework (open-source modules only), on a separate branch and compared against the ledger once the first version is in use.
@@ -64,6 +65,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 | [0007](docs/adr/0007-orders.md) | Immutable orders, derived stock and pay on the spot by default |
 | [0008](docs/adr/0008-order-cancellation.md) | Order cancellation as an appended record, tolerant of earlier reversals |
 | [0009](docs/adr/0009-discounts-promotions-clearance.md) | Discounts, promotional prices and clearance sales |
+| [0010](docs/adr/0010-user-accounts-and-access-links.md) | User accounts, e-mail login and single-use access links |
 
 ## Current state
 
@@ -79,8 +81,10 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Order cancellation (separate record plus ledger reversals) and duplicating an order (admin screens, with unit and integration tests)
 - [x] Discounts and courtesies (on the balance or on an order), promotional prices per day, clearance sales from a week's leftovers (admin screens, with unit and integration tests)
 - [x] Client account ledger and balance calculation (payments, adjustments, reversals; admin screens, with unit and integration tests)
-- [ ] Authentication and authorization (ADMIN / CLIENT roles)
-- [ ] Customer screens: order history and open balance
+- [x] Authentication and authorization: e-mail login, ADMIN / CLIENT roles on URLs and services, access links to create a login or reset a password, sessions ended on deactivation (with unit and integration tests)
+- [x] Customer home page with the open balance
+- [ ] Customer screens: statement and order history
+- [ ] Login attempt throttling
 - [ ] PIX payments via API (QR code and webhook, with signature verification and idempotency)
 - [ ] Deployment (planned: AWS Lightsail with Docker Compose, daily `pg_dump` backups to S3)
 - [ ] Event sourcing experiment with Axon Framework (separate branch)
@@ -100,9 +104,18 @@ To run the tests, use `./mvnw test` (or `.\mvnw.cmd test`). Docker must be runni
 
 The compose file exposes Postgres on host port **5433** (to avoid clashing with a local Postgres on 5432). Flyway applies the migrations on startup.
 
-Admin screens so far: `/admin/clients`, `/admin/dishes`, `/admin/menus`, `/admin/orders` and `/admin/accounts`. Until authentication is built, log in with the user `user` and the password Spring Security prints in the startup log.
+The first admin is created at startup from environment variables, only while no admin exists. Set them before the first run (the password needs at least 8 characters):
 
-The business time zone (`acerto.time-zone`) and the pre-order deadline (`acerto.menu.pre-order`: `days-before`, `closing-time`) are configured in `application.yaml`.
+```bash
+export ACERTO_ADMIN_EMAIL=admin@example.com
+export ACERTO_ADMIN_PASSWORD='choose a long password'
+```
+
+In PowerShell: `$env:ACERTO_ADMIN_EMAIL = "admin@example.com"` and `$env:ACERTO_ADMIN_PASSWORD = "..."`. Then log in at `/login`. Admin screens: `/admin/clients`, `/admin/dishes`, `/admin/menus`, `/admin/orders` and `/admin/accounts`. To give a client access, use "Gerar link de acesso" on the client list and send the link; customers land on `/client`.
+
+In production, run with the `prod` profile, which marks the session cookie `Secure` (HTTPS is mandatory). Access links are built from the request's host, so behind a reverse proxy the forwarded headers must be honored.
+
+The business time zone (`acerto.time-zone`) and the pre-order deadline (`acerto.menu.pre-order`: `days-before`, `closing-time`) and how long access links last (`acerto.access-link.validity`) are configured in `application.yaml`.
 
 ## Data and privacy
 
