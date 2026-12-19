@@ -1,0 +1,110 @@
+package br.com.acerto.order;
+
+import br.com.acerto.account.PaymentMethod;
+import br.com.acerto.client.Client;
+import br.com.acerto.client.ClientService;
+import br.com.acerto.menu.DishOption;
+import br.com.acerto.menu.MealSize;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.text.NumberFormat;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Controller
+@RequestMapping("/admin/orders")
+@RequiredArgsConstructor
+public class OrderController {
+
+    private static final String LIST_VIEW = "orders/list";
+    private static final String FORM_VIEW = "orders/form";
+
+    private final OrderService orderService;
+    private final ClientService clientService;
+    private final Clock clock;
+
+    /** How many meals of a dish and size the kitchen must make on the day. */
+    public record ProductionLine(String dishName, MealSize size, long quantity) {
+    }
+
+    @GetMapping
+    public String list(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                       Model model) {
+        LocalDate day = date != null ? date : LocalDate.now(clock);
+        List<Order> orders = orderService.listOn(day);
+        model.addAttribute("date", day);
+        model.addAttribute("orders", orders);
+        model.addAttribute("clientNames", clientService.list().stream()
+                .collect(Collectors.toMap(Client::getId, Client::getName)));
+        model.addAttribute("production", production(orders));
+        return LIST_VIEW;
+    }
+
+    @GetMapping("/new")
+    public String newForm(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+                          Model model) {
+        OrderForm form = new OrderForm();
+        form.setDate(date != null ? date : LocalDate.now(clock));
+        model.addAttribute("form", form);
+        return showForm(form.getDate(), model);
+    }
+
+    @PostMapping
+    public String place(@Valid @ModelAttribute("form") OrderForm form,
+                        BindingResult result,
+                        Model model,
+                        RedirectAttributes redirect) {
+        if (result.hasErrors()) {
+            return showForm(form.getDate(), model);
+        }
+        Order order;
+        try {
+            order = orderService.placeByAdmin(form.getClientId(), form.getDate(), form.toLines(), form.toSettlement());
+        } catch (OrderRuleException e) {
+            result.reject(e.getRule().name(), e.getUserMessage());
+            return showForm(form.getDate(), model);
+        }
+        String total = NumberFormat.getCurrencyInstance(Locale.of("pt", "BR")).format(order.getTotal())
+                .replace(' ', ' ');
+        redirect.addFlashAttribute("message", (order.isPaidOnTheSpot() ? "Pedido lançado e pago: " : "Pedido anotado na conta: ") + total);
+        return "redirect:/admin/orders?date=" + order.getDeliveryDate();
+    }
+
+    private String showForm(LocalDate date, Model model) {
+        model.addAttribute("availability", date == null ? List.of() : orderService.availabilityOn(date));
+        model.addAttribute("clients", clientService.list().stream().filter(Client::isActive).toList());
+        model.addAttribute("sizes", MealSize.values());
+        model.addAttribute("dishOptions", DishOption.values());
+        model.addAttribute("paymentMethods", PaymentMethod.values());
+        return FORM_VIEW;
+    }
+
+    private static List<ProductionLine> production(List<Order> orders) {
+        record Key(String dishName, MealSize size) {
+        }
+        Map<Key, Long> totals = orders.stream()
+                .flatMap(order -> order.getItems().stream())
+                .collect(Collectors.groupingBy(item -> new Key(item.getDishName(), item.getSize()),
+                        Collectors.summingLong(OrderItem::getQuantity)));
+        return totals.entrySet().stream()
+                .map(e -> new ProductionLine(e.getKey().dishName(), e.getKey().size(), e.getValue()))
+                .sorted(Comparator.comparing(ProductionLine::dishName).thenComparing(ProductionLine::size))
+                .toList();
+    }
+}

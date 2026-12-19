@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Pedidos</title>
+</head>
+<body>
+    <h1 th:text="|Pedidos de ${#temporals.format(date, 'EEEE, dd/MM/yyyy')}|">Pedidos</h1>
+
+    <p>
+        <a th:href="@{/admin/orders(date=${date.minusDays(1)})}">&larr; Dia anterior</a>
+        <a th:href="@{/admin/orders(date=${date.plusDays(1)})}">Próximo dia &rarr;</a>
+    </p>
+    <form th:action="@{/admin/orders}" method="get">
+        <label>Ir para o dia <input type="date" name="date" th:value="${date}"></label>
+        <button type="submit">Ver</button>
+    </form>
+
+    <p th:if="${message}" th:text="${message}"></p>
+
+    <p><a th:href="@{/admin/orders/new(date=${date})}">Novo pedido para este dia</a></p>
+
+    <section th:unless="${#lists.isEmpty(production)}">
+        <h2>Produção do dia</h2>
+        <ul>
+            <li th:each="line : ${production}"
+                th:text="|${line.quantity}x ${line.dishName} ${line.size.label}|">2x Nhoque G</li>
+        </ul>
+    </section>
+
+    <h2>Pedidos</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Cliente</th>
+                <th>Itens</th>
+                <th>Total</th>
+                <th>Pagamento</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="order : ${orders}">
+                <td th:text="${clientNames.get(order.clientId)}">Cliente</td>
+                <td>
+                    <ul>
+                        <li th:each="item : ${order.items}">
+                            <span th:text="|${item.quantity}x ${item.dishName} ${item.size.label}|">1x Nhoque G</span>
+                            <span th:each="option : ${item.options}" th:text="|(${option.label})|">(Sem feijão)</span>
+                        </li>
+                    </ul>
+                </td>
+                <td th:text="|R$ ${#numbers.formatDecimal(order.total, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</td>
+                <td th:text="${order.paidOnTheSpot} ? 'Pago na hora' : 'Anotado na conta'">Pago na hora</td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(orders)}">
+                <td colspan="4">Nenhum pedido para este dia.</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <p><a th:href="@{/admin/menus}">Cardápios</a> · <a th:href="@{/admin/accounts}">Contas</a></p>
+</body>
+</html>
