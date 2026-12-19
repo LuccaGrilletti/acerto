@@ -53,6 +53,10 @@ public class MenuOffering {
     @Column(name = "order_deadline")
     private LocalDateTime orderDeadline;
 
+    /** Part of a clearance sale ("saldão"): leftovers sold at a single P/G price. */
+    @Column(nullable = false)
+    private boolean clearance;
+
     /** Promotional price of P for this day only; null uses the dish price. */
     @Column(name = "promo_price_small", precision = 10, scale = 2)
     private BigDecimal promoPriceSmall;
@@ -77,6 +81,16 @@ public class MenuOffering {
             throw new MenuRuleException(MenuRule.INVALID_STOCK_QUANTITIES);
         }
         return new MenuOffering(menu, date, dish, SaleMode.STOCK, smallQuantity, largeQuantity, null);
+    }
+
+    /** A clearance offering: fixed stock from leftovers, sold at the clearance prices. */
+    static MenuOffering clearance(WeeklyMenu menu, LocalDate date, Dish dish, int smallQuantity, int largeQuantity,
+                                  BigDecimal priceSmall, BigDecimal priceLarge) {
+        MenuOffering offering = stock(menu, date, dish, smallQuantity, largeQuantity);
+        offering.clearance = true;
+        offering.setPromotionalPrices(Money.requirePositive(priceSmall, "Clearance price P"),
+                Money.requirePositive(priceLarge, "Clearance price G"));
+        return offering;
     }
 
     static MenuOffering preOrder(WeeklyMenu menu, LocalDate date, Dish dish, LocalDateTime orderDeadline) {
@@ -105,6 +119,28 @@ public class MenuOffering {
     void setPromotionalPrices(BigDecimal small, BigDecimal large) {
         this.promoPriceSmall = small == null ? null : Money.requirePositive(small, "Promotional price P");
         this.promoPriceLarge = large == null ? null : Money.requirePositive(large, "Promotional price G");
+    }
+
+    /** The menu this offering belongs to (no proxy initialization). */
+    public UUID getMenuId() {
+        return weeklyMenu.getId();
+    }
+
+    /**
+     * Lowers the registered stock, used when leftovers move to a clearance sale: the offering keeps
+     * what was ordered and the rest leaves it. Callers lock the offering first (the clearance flow
+     * does) and pass at least what was already ordered.
+     */
+    public void reduceStockTo(int smallQuantity, int largeQuantity) {
+        if (saleMode != SaleMode.STOCK) {
+            throw new MenuRuleException(MenuRule.NOT_STOCK_OFFERING);
+        }
+        if (smallQuantity < 0 || largeQuantity < 0
+                || smallQuantity > this.smallQuantity || largeQuantity > this.largeQuantity) {
+            throw new MenuRuleException(MenuRule.CLEARANCE_INVALID_QUANTITY);
+        }
+        this.smallQuantity = smallQuantity;
+        this.largeQuantity = largeQuantity;
     }
 
     /** Orders can only be placed on offerings of a published menu. */

@@ -26,6 +26,9 @@ public interface MenuOfferingRepository extends JpaRepository<MenuOffering, UUID
     @Query("select o from MenuOffering o where o.id in :ids order by o.id")
     List<MenuOffering> lockAllByIdIn(@Param("ids") Collection<UUID> ids);
 
+    /** Whether any menu has an offering on the day, published or not. */
+    boolean existsByDate(LocalDate date);
+
     /** Offerings of a day that can be ordered (published menus only), with their dishes. */
     @Query("""
             select o from MenuOffering o join fetch o.dish d join o.weeklyMenu m

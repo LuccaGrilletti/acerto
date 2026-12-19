@@ -60,6 +60,16 @@ public class WeeklyMenu {
         return add(MenuOffering.stock(this, date, dish, smallQuantity, largeQuantity));
     }
 
+    /**
+     * Adds a clearance offering (leftovers at a single price). Allowed on a published menu, since a
+     * clearance is often set up for a week already on sale (ADR-0009).
+     */
+    public MenuOffering addClearanceOffering(LocalDate date, Dish dish, int smallQuantity, int largeQuantity,
+                                             BigDecimal priceSmall, BigDecimal priceLarge) {
+        checkOffer(date, dish);
+        return add(MenuOffering.clearance(this, date, dish, smallQuantity, largeQuantity, priceSmall, priceLarge));
+    }
+
     public MenuOffering addPreOrderOffering(LocalDate date, Dish dish, LocalDateTime orderDeadline) {
         checkCanOffer(date, dish);
         return add(MenuOffering.preOrder(this, date, dish, orderDeadline));
@@ -129,6 +139,10 @@ public class WeeklyMenu {
 
     private void checkCanOffer(LocalDate date, Dish dish) {
         requireDraft();
+        checkOffer(date, dish);
+    }
+
+    private void checkOffer(LocalDate date, Dish dish) {
         if (date == null || date.isBefore(weekStart) || date.isAfter(getWeekEnd())) {
             throw new MenuRuleException(MenuRule.DATE_OUTSIDE_WEEK);
         }

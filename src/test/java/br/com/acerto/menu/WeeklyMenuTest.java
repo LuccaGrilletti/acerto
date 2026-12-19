@@ -311,4 +311,41 @@ class WeeklyMenuTest {
         assertThrows(IllegalArgumentException.class, () -> menu.setPromotionalPrices(id, BigDecimal.ZERO, null));
         assertRule(MenuRule.OFFERING_NOT_FOUND, () -> menu.setPromotionalPrices(UUID.randomUUID(), BigDecimal.ONE, null));
     }
+
+    @Test
+    @DisplayName("A clearance offering is fixed stock at clearance prices, allowed on a published menu")
+    void addsClearanceOffering() {
+        WeeklyMenu menu = WeeklyMenu.startingOn(MONDAY);
+        menu.addStockOffering(MONDAY, dish("Panqueca"), 5, 5);
+        menu.publish();
+
+        MenuOffering clearance = menu.addClearanceOffering(SUNDAY, dish("Nhoque"), 3, 0,
+                new BigDecimal("12"), new BigDecimal("15"));
+
+        assertTrue(clearance.isClearance());
+        assertEquals(SaleMode.STOCK, clearance.getSaleMode());
+        assertEquals(3, clearance.getSmallQuantity());
+        assertEquals(new BigDecimal("12.00"), clearance.priceFor(MealSize.SMALL));
+        assertEquals(new BigDecimal("15.00"), clearance.priceFor(MealSize.LARGE));
+        assertRule(MenuRule.INVALID_STOCK_QUANTITIES, () -> menu.addClearanceOffering(SUNDAY, dish("Picadinho"), 0, 0,
+                BigDecimal.TEN, BigDecimal.TEN));
+        assertRule(MenuRule.DATE_OUTSIDE_WEEK, () -> menu.addClearanceOffering(SUNDAY.plusDays(1), dish("Picadinho"),
+                1, 1, BigDecimal.TEN, BigDecimal.TEN));
+    }
+
+    @Test
+    @DisplayName("Stock can only be lowered, never below zero, and only on stock offerings")
+    void reducesStock() {
+        WeeklyMenu menu = WeeklyMenu.startingOn(MONDAY);
+        MenuOffering stock = menu.addStockOffering(MONDAY, dish("Nhoque"), 5, 5);
+        MenuOffering preOrder = menu.addPreOrderOffering(WEDNESDAY, dish("Panqueca"), TUESDAY_NIGHT);
+
+        stock.reduceStockTo(2, 0);
+
+        assertEquals(2, stock.getSmallQuantity());
+        assertEquals(0, stock.getLargeQuantity());
+        assertRule(MenuRule.CLEARANCE_INVALID_QUANTITY, () -> stock.reduceStockTo(3, 0));
+        assertRule(MenuRule.CLEARANCE_INVALID_QUANTITY, () -> stock.reduceStockTo(-1, 0));
+        assertRule(MenuRule.NOT_STOCK_OFFERING, () -> preOrder.reduceStockTo(0, 0));
+    }
 }
