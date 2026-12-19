@@ -1,0 +1,263 @@
+package br.com.acerto.order;
+
+import br.com.acerto.TestcontainersConfiguration;
+import br.com.acerto.account.AccountStatement;
+import br.com.acerto.account.ClientAccount;
+import br.com.acerto.account.EntryType;
+import br.com.acerto.account.PaymentMethod;
+import br.com.acerto.client.ClientService;
+import br.com.acerto.menu.DishOption;
+import br.com.acerto.menu.DishService;
+import br.com.acerto.menu.MealSize;
+import br.com.acerto.menu.WeeklyMenuService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Runs OrderService against a real PostgreSQL: stock depends on SQL sums and row locks, and an
+ * order must commit or roll back together with its ledger entries.
+ */
+@SpringBootTest
+@Import(TestcontainersConfiguration.class)
+class OrderServiceIntegrationTest {
+
+    private static final LocalDate MONDAY = LocalDate.of(2026, 12, 21);
+    private static final LocalDate TUESDAY = MONDAY.plusDays(1);
+
+    @Autowired
+    private OrderService orderService;
+
+    @Autowired
+    private ClientService clientService;
+
+    @Autowired
+    private DishService dishService;
+
+    @Autowired
+    private WeeklyMenuService menuService;
+
+    @Autowired
+    private ClientAccount account;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private UUID jane;
+    private UUID john;
+    private UUID nhoqueMonday;
+    private UUID panquecaMonday;
+    private UUID nhoqueTuesday;
+
+    @BeforeEach
+    void setUp() {
+        jdbc.execute("TRUNCATE clients, weekly_menus, dishes CASCADE");
+        jane = clientService.register("Jane Doe", "11999990000").getId();
+        john = clientService.register("John Doe", "11888880000").getId();
+        UUID nhoque = dishService.register("Nhoque", null, new BigDecimal("20.00"), new BigDecimal("25.00"),
+                Set.of(DishOption.WITHOUT_BEANS)).getId();
+        UUID panqueca = dishService.register("Panqueca", null, new BigDecimal("18.00"), new BigDecimal("22.00"),
+                Set.of()).getId();
+        UUID menu = menuService.createForWeekOf(MONDAY).getId();
+        nhoqueMonday = menuService.addStockOffering(menu, MONDAY, nhoque, 0, 10).getId();
+        panquecaMonday = menuService.addPreOrderOffering(menu, MONDAY, panqueca).getId();
+        nhoqueTuesday = menuService.addStockOffering(menu, TUESDAY, nhoque, 5, 5).getId();
+        menuService.publish(menu);
+    }
+
+    private static void assertRule(OrderRule expected, Executable action) {
+        OrderRuleException e = assertThrows(OrderRuleException.class, action);
+        assertEquals(expected, e.getRule());
+    }
+
+    private Order order(UUID client, UUID offering, MealSize size, int quantity, Settlement settlement) {
+        return orderService.placeByAdmin(client, MONDAY, List.of(new OrderLine(offering, size, Set.of(), quantity)),
+                settlement);
+    }
+
+    private int orderCount() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM orders", Integer.class);
+    }
+
+    @Test
+    @DisplayName("Paying on the spot appends a charge and a payment, leaving the balance unchanged")
+    void paysOnTheSpot() {
+        Order order = orderService.placeByAdmin(jane, MONDAY, List.of(
+                new OrderLine(nhoqueMonday, MealSize.LARGE, Set.of(DishOption.WITHOUT_BEANS), 2),
+                new OrderLine(panquecaMonday, MealSize.SMALL, Set.of(), 1)), Settlement.payNow(PaymentMethod.PIX));
+
+        assertEquals(new BigDecimal("68.00"), order.getTotal());
+        assertTrue(order.isPaidOnTheSpot());
+        AccountStatement statement = account.statement(jane);
+        assertEquals(new BigDecimal("0.00"), statement.balance());
+        assertEquals(Set.of(EntryType.CHARGE, EntryType.PAYMENT),
+                Set.copyOf(statement.entries().stream().map(e -> e.getType()).toList()));
+        assertTrue(statement.entries().stream().anyMatch(e -> e.getId().equals(order.getChargeEntryId())));
+        assertTrue(statement.entries().stream().anyMatch(e -> e.getId().equals(order.getPaymentEntryId())));
+    }
+
+    @Test
+    @DisplayName("Noting to pay later leaves the total owed on the account")
+    void paysLater() {
+        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payLater());
+
+        assertFalse(order.isPaidOnTheSpot());
+        assertEquals(new BigDecimal("50.00"), account.balance(jane));
+    }
+
+    @Test
+    @DisplayName("Stock is shared across orders and a refused order leaves no trace")
+    void enforcesStockAcrossOrders() {
+        order(jane, nhoqueMonday, MealSize.LARGE, 8, Settlement.payLater());
+
+        OrderRuleException e = assertThrows(OrderRuleException.class,
+                () -> order(john, nhoqueMonday, MealSize.LARGE, 3, Settlement.payLater()));
+
+        assertEquals(OrderRule.OUT_OF_STOCK, e.getRule());
+        assertEquals("Não há marmitas suficientes: Nhoque G (restam 2)", e.getUserMessage());
+        assertEquals(1, orderCount());
+        assertEquals(new BigDecimal("0.00"), account.balance(john));
+
+        order(john, nhoqueMonday, MealSize.LARGE, 2, Settlement.payLater());
+        assertEquals(2, orderCount());
+    }
+
+    @Test
+    @DisplayName("Counts every line of the same size in one order against the stock")
+    void sumsLinesOfTheSameOrder() {
+        assertRule(OrderRule.OUT_OF_STOCK, () -> orderService.placeByAdmin(jane, MONDAY, List.of(
+                new OrderLine(nhoqueMonday, MealSize.LARGE, Set.of(), 6),
+                new OrderLine(nhoqueMonday, MealSize.LARGE, Set.of(DishOption.WITHOUT_BEANS), 5)),
+                Settlement.payLater()));
+    }
+
+    @Test
+    @DisplayName("A size with zero stock cannot be ordered; pre-orders have no limit")
+    void zeroStockAndPreOrders() {
+        assertRule(OrderRule.OUT_OF_STOCK, () -> order(jane, nhoqueMonday, MealSize.SMALL, 1, Settlement.payLater()));
+
+        Order big = order(jane, panquecaMonday, MealSize.LARGE, 40, Settlement.payLater());
+        assertEquals(40, big.getItems().getFirst().getQuantity());
+    }
+
+    @Test
+    @DisplayName("Two concurrent orders for the last meal: exactly one succeeds")
+    void lockPreventsOverselling() throws Exception {
+        order(jane, nhoqueMonday, MealSize.LARGE, 9, Settlement.payLater());
+        CountDownLatch start = new CountDownLatch(1);
+        Callable<Boolean> lastMeal = () -> {
+            start.await();
+            try {
+                order(john, nhoqueMonday, MealSize.LARGE, 1, Settlement.payLater());
+                return true;
+            } catch (OrderRuleException e) {
+                return false;
+            }
+        };
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<Boolean>> results = new ArrayList<>(List.of(pool.submit(lastMeal), pool.submit(lastMeal)));
+            start.countDown();
+            long successes = 0;
+            for (Future<Boolean> result : results) {
+                if (result.get(30, TimeUnit.SECONDS)) {
+                    successes++;
+                }
+            }
+            assertEquals(1, successes);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertEquals(new BigDecimal("25.00"), account.balance(john));
+        assertEquals(0, orderService.availabilityOn(MONDAY).getFirst().remainingLarge());
+    }
+
+    @Test
+    @DisplayName("Rejects an inactive client, an empty order and an unknown offering")
+    void rejectsInvalidRequests() {
+        clientService.deactivate(john);
+
+        assertRule(OrderRule.CLIENT_INACTIVE, () -> order(john, nhoqueMonday, MealSize.LARGE, 1, Settlement.payLater()));
+        assertRule(OrderRule.EMPTY_ORDER,
+                () -> orderService.placeByAdmin(jane, MONDAY, List.of(), Settlement.payLater()));
+        assertRule(OrderRule.OFFERING_NOT_FOUND,
+                () -> order(jane, UUID.randomUUID(), MealSize.LARGE, 1, Settlement.payLater()));
+        assertEquals(0, orderCount());
+    }
+
+    @Test
+    @DisplayName("Rejects items from another day and offerings of a draft menu")
+    void rejectsWrongDayAndDraftMenu() {
+        assertRule(OrderRule.OFFERING_NOT_ON_DATE,
+                () -> order(jane, nhoqueTuesday, MealSize.LARGE, 1, Settlement.payLater()));
+
+        UUID draft = menuService.createForWeekOf(MONDAY.plusWeeks(1)).getId();
+        UUID draftOffering = menuService.addStockOffering(draft, MONDAY.plusWeeks(1),
+                dishService.listActive().getFirst().getId(), 5, 5).getId();
+        assertRule(OrderRule.MENU_NOT_PUBLISHED, () -> orderService.placeByAdmin(jane, MONDAY.plusWeeks(1),
+                List.of(new OrderLine(draftOffering, MealSize.LARGE, Set.of(), 1)), Settlement.payLater()));
+    }
+
+    @Test
+    @DisplayName("Shows the day's orderable offerings with what is left of each size")
+    void showsAvailability() {
+        order(jane, nhoqueMonday, MealSize.LARGE, 3, Settlement.payLater());
+
+        List<OfferingAvailability> monday = orderService.availabilityOn(MONDAY);
+
+        assertEquals(List.of("Nhoque", "Panqueca"),
+                monday.stream().map(a -> a.offering().getDish().getName()).toList());
+        assertEquals(0L, monday.get(0).remainingSmall());
+        assertEquals(7L, monday.get(0).remainingLarge());
+        assertNull(monday.get(1).remainingLarge());
+        assertTrue(orderService.availabilityOn(MONDAY.minusDays(1)).isEmpty());
+    }
+
+    @Test
+    @DisplayName("Lists the day's orders with items and options readable outside the transaction")
+    void listsOrdersOfADay() {
+        orderService.placeByAdmin(jane, MONDAY, List.of(
+                new OrderLine(nhoqueMonday, MealSize.LARGE, Set.of(DishOption.WITHOUT_BEANS), 1)), Settlement.payLater());
+        order(john, panquecaMonday, MealSize.SMALL, 2, Settlement.payNow(PaymentMethod.CASH));
+
+        List<Order> orders = orderService.listOn(MONDAY);
+
+        assertEquals(List.of(jane, john), orders.stream().map(Order::getClientId).toList());
+        assertEquals(Set.of(DishOption.WITHOUT_BEANS), orders.get(0).getItems().getFirst().getOptions());
+        assertEquals(new BigDecimal("36.00"), orders.get(1).getTotal());
+        assertTrue(orderService.listOn(TUESDAY).isEmpty());
+    }
+
+    @Test
+    @DisplayName("The database refuses to update or delete orders and their items")
+    void databaseKeepsOrdersImmutable() {
+        UUID id = order(jane, nhoqueMonday, MealSize.LARGE, 1, Settlement.payLater()).getId();
+
+        assertThrows(DataAccessException.class,
+                () -> jdbc.update("UPDATE orders SET delivery_date = delivery_date + 1 WHERE id = ?", id));
+        assertThrows(DataAccessException.class,
+                () -> jdbc.update("UPDATE order_items SET quantity = 99 WHERE order_id = ?", id));
+        assertThrows(DataAccessException.class, () -> jdbc.update("DELETE FROM orders WHERE id = ?", id));
+    }
+}
