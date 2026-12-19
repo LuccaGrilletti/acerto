@@ -260,4 +260,113 @@ class OrderServiceIntegrationTest {
                 () -> jdbc.update("UPDATE order_items SET quantity = 99 WHERE order_id = ?", id));
         assertThrows(DataAccessException.class, () -> jdbc.update("DELETE FROM orders WHERE id = ?", id));
     }
+
+    @Test
+    @DisplayName("Cancelling an order paid on the spot reverses charge and payment: the money goes back")
+    void cancelsPaidOrder() {
+        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payNow(PaymentMethod.PIX));
+
+        OrderCancellation cancellation = orderService.cancel(order.getId(), "Cliente viajou");
+
+        assertNotNull(cancellation.getChargeReversalId());
+        assertNotNull(cancellation.getPaymentReversalId());
+        AccountStatement statement = account.statement(jane);
+        assertEquals(new BigDecimal("0.00"), statement.balance());
+        assertEquals(4, statement.entries().size());
+        assertTrue(statement.entries().stream()
+                .filter(e -> e.getType() == EntryType.REVERSAL)
+                .allMatch(e -> e.getDescription().equals("Pedido cancelado: Cliente viajou")));
+    }
+
+    @Test
+    @DisplayName("Cancelling an order noted on the account removes the debt")
+    void cancelsUnpaidOrder() {
+        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payLater());
+
+        OrderCancellation cancellation = orderService.cancel(order.getId(), "Pediu errado");
+
+        assertNull(cancellation.getPaymentReversalId());
+        assertEquals(new BigDecimal("0.00"), account.balance(jane));
+    }
+
+    @Test
+    @DisplayName("Cancelling frees the stock for other orders")
+    void cancellingFreesStock() {
+        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 10, Settlement.payLater());
+        assertRule(OrderRule.OUT_OF_STOCK, () -> order(john, nhoqueMonday, MealSize.LARGE, 1, Settlement.payLater()));
+
+        orderService.cancel(order.getId(), "Desistiu");
+
+        assertEquals(10L, orderService.availabilityOn(MONDAY).getFirst().remainingLarge());
+        order(john, nhoqueMonday, MealSize.LARGE, 10, Settlement.payLater());
+    }
+
+    @Test
+    @DisplayName("A charge already reversed through the account (a courtesy) is not reversed again")
+    void skipsChargeReversedBefore() {
+        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payLater());
+        account.reverse(jane, order.getChargeEntryId(), "Cortesia: ajudou na entrega");
+
+        OrderCancellation cancellation = orderService.cancel(order.getId(), "Não vai buscar");
+
+        assertTrue(cancellation.isChargeReversedBefore());
+        assertNull(cancellation.getChargeReversalId());
+        assertEquals(new BigDecimal("0.00"), account.balance(jane));
+        assertEquals(2, account.statement(jane).entries().size());
+    }
+
+    @Test
+    @DisplayName("Only the entry not yet reversed is reversed when the payment was reversed before")
+    void reversesOnlyWhatIsLeft() {
+        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payNow(PaymentMethod.CASH));
+        account.reverse(jane, order.getPaymentEntryId(), "Dinheiro devolvido na hora");
+
+        OrderCancellation cancellation = orderService.cancel(order.getId(), "Cancelado");
+
+        assertNotNull(cancellation.getChargeReversalId());
+        assertNull(cancellation.getPaymentReversalId());
+        assertEquals(new BigDecimal("0.00"), account.balance(jane));
+    }
+
+    @Test
+    @DisplayName("Rejects cancelling twice, a missing reason, and an unknown order, writing nothing")
+    void rejectsInvalidCancellations() {
+        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 2, Settlement.payLater());
+
+        assertRule(OrderRule.CANCELLATION_REASON_REQUIRED, () -> orderService.cancel(order.getId(), "  "));
+        assertEquals(1, account.statement(jane).entries().size());
+
+        orderService.cancel(order.getId(), "Primeira vez");
+        assertRule(OrderRule.ALREADY_CANCELLED, () -> orderService.cancel(order.getId(), "De novo"));
+        assertEquals(2, account.statement(jane).entries().size());
+
+        assertThrows(OrderNotFoundException.class, () -> orderService.cancel(UUID.randomUUID(), "Erro"));
+    }
+
+    @Test
+    @DisplayName("Finds the cancellations of a set of orders and loads one order with its items")
+    void findsCancellationsAndOrder() {
+        Order kept = order(jane, nhoqueMonday, MealSize.LARGE, 1, Settlement.payLater());
+        Order cancelled = order(john, nhoqueMonday, MealSize.LARGE, 1, Settlement.payLater());
+        orderService.cancel(cancelled.getId(), "Desistiu");
+
+        var cancellations = orderService.cancellationsOf(List.of(kept.getId(), cancelled.getId()));
+
+        assertEquals(Set.of(cancelled.getId()), cancellations.keySet());
+        assertEquals("Desistiu", cancellations.get(cancelled.getId()).getReason());
+        assertEquals(1, orderService.get(kept.getId()).getItems().size());
+        assertThrows(OrderNotFoundException.class, () -> orderService.get(UUID.randomUUID()));
+    }
+
+    @Test
+    @DisplayName("The database refuses to update or delete a cancellation")
+    void databaseKeepsCancellationsImmutable() {
+        Order order = order(jane, nhoqueMonday, MealSize.LARGE, 1, Settlement.payLater());
+        UUID id = orderService.cancel(order.getId(), "Erro").getId();
+
+        assertThrows(DataAccessException.class,
+                () -> jdbc.update("UPDATE order_cancellations SET reason = 'x' WHERE id = ?", id));
+        assertThrows(DataAccessException.class,
+                () -> jdbc.update("DELETE FROM order_cancellations WHERE id = ?", id));
+    }
 }

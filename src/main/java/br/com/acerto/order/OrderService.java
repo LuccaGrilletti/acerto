@@ -31,6 +31,7 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final OrderItemRepository itemRepository;
+    private final OrderCancellationRepository cancellationRepository;
     private final MenuOfferingRepository offeringRepository;
     private final ClientService clientService;
     private final ClientAccount account;
@@ -82,6 +83,52 @@ public class OrderService {
             case Settlement.PayLater() -> null;
         };
         return orderRepository.save(Order.place(clientId, deliveryDate, items, chargeId, paymentId, now));
+    }
+
+    /**
+     * Cancels a whole order, at any time (the admin decides, ADR-0008). Reverses the charge and,
+     * if paid on the spot, the payment (the money goes back to the client). An entry already
+     * reversed through the account, such as a courtesy, is skipped instead of reversed twice.
+     * Stock is freed because remaining stock ignores cancelled orders.
+     */
+    @Transactional
+    public OrderCancellation cancel(UUID orderId, String reason) {
+        String validReason = OrderCancellation.requireReason(reason);
+        Order order = get(orderId);
+        if (cancellationRepository.existsByOrderId(orderId)) {
+            throw new OrderRuleException(OrderRule.ALREADY_CANCELLED);
+        }
+        String reversalReason = "Pedido cancelado: " + validReason;
+        UUID chargeReversal = reverseUnlessReversed(order.getClientId(), order.getChargeEntryId(), reversalReason);
+        UUID paymentReversal = order.isPaidOnTheSpot()
+                ? reverseUnlessReversed(order.getClientId(), order.getPaymentEntryId(), reversalReason)
+                : null;
+        // The unique constraint on order_id stops a concurrent second cancellation; it fails and rolls back.
+        return cancellationRepository.saveAndFlush(OrderCancellation.of(order, validReason, chargeReversal,
+                paymentReversal, LocalDateTime.now(clock)));
+    }
+
+    /** An order with its items, used to show it or to start a new order from it. */
+    @Transactional(readOnly = true)
+    public Order get(UUID orderId) {
+        return orderRepository.findWithItemsById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
+    }
+
+    /** Cancellations of the given orders, by order id; orders that are not cancelled are absent. */
+    @Transactional(readOnly = true)
+    public Map<UUID, OrderCancellation> cancellationsOf(Collection<UUID> orderIds) {
+        if (orderIds.isEmpty()) {
+            return Map.of();
+        }
+        return cancellationRepository.findByOrderIdIn(orderIds).stream()
+                .collect(Collectors.toMap(OrderCancellation::getOrderId, Function.identity()));
+    }
+
+    private UUID reverseUnlessReversed(UUID clientId, UUID entryId, String reason) {
+        if (account.isReversed(entryId)) {
+            return null;
+        }
+        return account.reverse(clientId, entryId, reason).getId();
     }
 
     /** Orders to deliver on a day, in the order they were placed, with items loaded. */

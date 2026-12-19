@@ -127,7 +127,11 @@ class LedgerClientAccountIntegrationTest {
         account.charge(jane, new BigDecimal("30.00"), "Pedido 1");
         AccountEntry payment = account.receivePayment(jane, new BigDecimal("30.00"), PaymentMethod.PIX, today, null);
 
+        assertFalse(account.isReversed(payment.getId()));
+
         AccountEntry reversal = account.reverse(jane, payment.getId(), "PIX não caiu");
+
+        assertTrue(account.isReversed(payment.getId()));
 
         AccountStatement statement = account.statement(jane);
         assertEquals(new BigDecimal("30.00"), statement.balance());

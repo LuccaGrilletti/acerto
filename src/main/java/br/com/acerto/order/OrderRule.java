@@ -13,7 +13,10 @@ public enum OrderRule {
     INVALID_QUANTITY("A quantidade de cada item precisa estar entre 1 e " + OrderItem.MAX_QUANTITY),
     OPTION_NOT_ALLOWED("Este prato não permite um dos modificadores escolhidos"),
     CONFLICTING_OPTIONS("\"Só mistura\" já vem sem feijão; escolha só uma das opções"),
-    OUT_OF_STOCK("Não há marmitas suficientes");
+    OUT_OF_STOCK("Não há marmitas suficientes"),
+    ALREADY_CANCELLED("Este pedido já foi cancelado"),
+    CANCELLATION_REASON_REQUIRED("Informe o motivo do cancelamento"),
+    CANCELLATION_REASON_TOO_LONG("Motivo muito longo (até " + OrderCancellation.REASON_MAX_LENGTH + " caracteres)");
 
     private final String message;
 

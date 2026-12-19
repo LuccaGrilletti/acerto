@@ -11,10 +11,14 @@ import java.util.UUID;
 
 interface OrderItemRepository extends JpaRepository<OrderItem, UUID> {
 
-    /** Meals already ordered per offering and size. Remaining stock is derived, never stored. */
+    /**
+     * Meals ordered per offering and size, ignoring cancelled orders, so cancelling frees the stock.
+     * Remaining stock is derived, never stored.
+     */
     @Query("""
             select i.offering.id as offeringId, i.size as size, sum(i.quantity) as quantity
             from OrderItem i where i.offering.id in :offeringIds
+            and not exists (select c.id from OrderCancellation c where c.orderId = i.order.id)
             group by i.offering.id, i.size
             """)
     List<OrderedQuantity> sumOrderedByOffering(@Param("offeringIds") Collection<UUID> offeringIds);

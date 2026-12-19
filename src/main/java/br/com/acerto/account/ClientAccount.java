@@ -29,6 +29,9 @@ public interface ClientAccount {
      */
     AccountEntry reverse(UUID clientId, UUID entryId, String reason);
 
+    /** Whether the entry was already reversed. Lets callers skip it instead of failing. */
+    boolean isReversed(UUID entryId);
+
     /** What the client owes now: positive is a debt, negative a credit. */
     BigDecimal balance(UUID clientId);
 

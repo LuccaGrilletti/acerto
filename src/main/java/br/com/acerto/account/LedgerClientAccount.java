@@ -76,6 +76,12 @@ class LedgerClientAccount implements ClientAccount {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean isReversed(UUID entryId) {
+        return repository.existsByReversesEntryId(entryId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public BigDecimal balance(UUID clientId) {
         requireClient(clientId);
         return money(repository.balanceOf(clientId));
