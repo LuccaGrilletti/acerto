@@ -13,59 +13,51 @@
 
         <p>Quando retirar sua marmita, toque em "Retirei". Cada pedido mostra até quando dá para cancelar.</p>
 
-        <table>
-            <thead>
-                <tr>
-                    <th>Dia</th>
-                    <th>Itens</th>
-                    <th>Valor</th>
-                    <th>Situação</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr th:each="order : ${orders}">
-                    <td th:text="${#temporals.format(order.deliveryDate, 'EEEE, dd/MM')}">segunda, 21/12</td>
-                    <td>
-                        <ul>
-                            <li th:each="item : ${order.items}">
-                                <span th:text="|${item.quantity}x ${item.dishName} ${item.size.label}|">1x Nhoque G</span>
-                                <span th:each="option : ${item.options}" th:text="|(${option.label})|">(Sem feijão)</span>
-                                <th:block th:if="${item.promotional}">
-                                    <del th:text="|R$ ${#numbers.formatDecimal(item.listPrice, 1, 'POINT', 2, 'COMMA')}|">R$ 25,00</del>
-                                    <span th:text="|R$ ${#numbers.formatDecimal(item.unitPrice, 1, 'POINT', 2, 'COMMA')}|">R$ 20,00</span>
-                                </th:block>
-                            </li>
-                        </ul>
-                    </td>
-                    <td>
-                        <span th:text="|R$ ${#numbers.formatDecimal(order.toPay(), 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</span>
-                        <span th:if="${order.discounts.signum() > 0}"
-                              th:text="|(desconto de R$ ${#numbers.formatDecimal(order.discounts, 1, 'POINT', 2, 'COMMA')})|">
-                            (desconto)</span>
-                    </td>
-                    <td th:switch="${order.status.name()}">
-                        <span th:case="'PICKED_UP'">Retirado</span>
-                        <span th:case="'CANCELLED'">Cancelado</span>
-                        <span th:case="*">Aguardando retirada</span>
-                    </td>
-                    <td>
-                        <form th:if="${order.canConfirmPickup}" th:action="@{/client/orders/{id}/pickup(id=${order.id})}"
-                              method="post">
-                            <button type="submit">Retirei</button>
-                        </form>
-                        <form th:if="${order.canCancel}" th:action="@{/client/orders/{id}/cancel(id=${order.id})}"
-                              method="post">
-                            <button type="submit">Cancelar</button>
-                            <small th:text="|até ${#temporals.format(order.deadline, 'dd/MM HH:mm')}|">até 21/12 23:30</small>
-                        </form>
-                    </td>
-                </tr>
-                <tr th:if="${#lists.isEmpty(orders)}">
-                    <td colspan="5">Nenhum pedido nos últimos 30 dias.</td>
-                </tr>
-            </tbody>
-        </table>
+        <p th:if="${#lists.isEmpty(orders)}">Nenhum pedido nos últimos 30 dias.</p>
+
+        <!-- One card per order, so the actions stay in view on a phone. -->
+        <article th:each="order : ${orders}">
+            <header>
+                <strong th:text="${#temporals.format(order.deliveryDate, 'EEEE, dd/MM')}">segunda-feira, 21/12</strong>
+                <br>
+                <small th:switch="${order.status.name()}">
+                    <span th:case="'PICKED_UP'">Retirado</span>
+                    <span th:case="'CANCELLED'">Cancelado</span>
+                    <span th:case="*">Aguardando retirada</span>
+                </small>
+            </header>
+
+            <ul>
+                <li th:each="item : ${order.items}">
+                    <span th:text="|${item.quantity}x ${item.dishName} ${item.size.label}|">1x Nhoque G</span>
+                    <span th:each="option : ${item.options}" th:text="|(${option.label})|">(Sem feijão)</span>
+                    <th:block th:if="${item.promotional}">
+                        <del th:text="|R$ ${#numbers.formatDecimal(item.listPrice, 1, 'POINT', 2, 'COMMA')}|">R$ 25,00</del>
+                        <span th:text="|R$ ${#numbers.formatDecimal(item.unitPrice, 1, 'POINT', 2, 'COMMA')}|">R$ 20,00</span>
+                    </th:block>
+                </li>
+            </ul>
+            <p>
+                Valor: <strong th:text="|R$ ${#numbers.formatDecimal(order.toPay(), 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong>
+                <span th:if="${order.discounts.signum() > 0}"
+                      th:text="|(desconto de R$ ${#numbers.formatDecimal(order.discounts, 1, 'POINT', 2, 'COMMA')})|">
+                    (desconto)</span>
+            </p>
+
+            <footer th:if="${order.canConfirmPickup or order.canCancel}">
+                <form th:if="${order.canConfirmPickup}" th:action="@{/client/orders/{id}/pickup(id=${order.id})}"
+                      method="post">
+                    <button type="submit">Retirei</button>
+                </form>
+                <form th:if="${order.canCancel}" th:action="@{/client/orders/{id}/cancel(id=${order.id})}"
+                      method="post">
+                    <button type="submit" class="outline">Cancelar</button>
+                </form>
+                <small th:if="${order.canCancel}"
+                       th:text="|Dá para cancelar até ${#temporals.format(order.deadline, 'dd/MM HH:mm')}|">
+                    Dá para cancelar até 21/12 23:30</small>
+            </footer>
+        </article>
     </main>
 
     <footer th:replace="~{fragments/layout :: client-footer}"></footer>

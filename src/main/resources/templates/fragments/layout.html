@@ -15,21 +15,26 @@
 </head>
 <body>
     <!-- Customer area navigation; "active" names the current section, marked for screen readers too. -->
+    <!-- Two rows, so the sections fit a phone: the name and "Sair", then the sections. -->
     <header th:fragment="client-header(active)">
         <nav>
             <ul>
                 <li><strong><a th:href="@{/client}">Acerto</a></strong></li>
             </ul>
             <ul>
-                <li><a th:href="@{/client/order}" th:aria-current="${active == 'order'} ? 'page'">Pedir</a></li>
-                <li><a th:href="@{/client/orders}" th:aria-current="${active == 'orders'} ? 'page'">Meus pedidos</a></li>
-                <li><a th:href="@{/client/statement}" th:aria-current="${active == 'statement'} ? 'page'">Extrato</a></li>
                 <li>
                     <!-- Logout is a POST with the CSRF token, so another site cannot log the user out. -->
                     <form th:action="@{/logout}" method="post">
-                        <button type="submit">Sair</button>
+                        <button type="submit" class="link">Sair</button>
                     </form>
                 </li>
+            </ul>
+        </nav>
+        <nav aria-label="Seções">
+            <ul>
+                <li><a th:href="@{/client/order}" th:aria-current="${active == 'order'} ? 'page'">Pedir</a></li>
+                <li><a th:href="@{/client/orders}" th:aria-current="${active == 'orders'} ? 'page'">Meus pedidos</a></li>
+                <li><a th:href="@{/client/statement}" th:aria-current="${active == 'statement'} ? 'page'">Extrato</a></li>
             </ul>
         </nav>
     </header>

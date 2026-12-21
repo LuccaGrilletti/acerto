@@ -1,16 +1,38 @@
 /*
  * Acerto: small additions on top of Pico CSS (classless build, in vendor/).
- * Pages are plain semantic HTML; keep rules here few and tied to elements or ARIA roles.
+ * Pages are plain semantic HTML; rules here are tied to elements, ARIA roles or the two classes
+ * below (secondary actions and buttons that look like links).
  */
 
-/* The logout form sits inside the navigation: no form spacing, and a button sized like a link. */
+/* Navigation: no wrapping inside a link; the sections row starts at the left. */
+nav a {
+    white-space: nowrap;
+}
+
+nav[aria-label="Seções"] {
+    justify-content: flex-start;
+}
+
 nav form {
     margin: 0;
 }
 
-nav button {
+/* A button that reads as a link, such as "Sair" (a POST, so it cannot be a plain link). */
+button.link {
     margin: 0;
-    padding: 0.25rem 0.75rem;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--pico-primary);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
+/* Secondary actions ("Alterar", "Cancelar"): outlined, so the main action stands out. */
+button.outline,
+[role="button"].outline {
+    background: transparent;
+    color: var(--pico-primary);
 }
 
 /* Feedback after an action. */
@@ -20,6 +42,56 @@ nav button {
 
 [role="alert"] {
     color: var(--pico-del-color);
+}
+
+/* Quantity: a short field beside its label instead of a full-width box. */
+label:has(> input[type="number"]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+label > input[type="number"] {
+    width: 6rem;
+    margin-bottom: 0;
+}
+
+/* Choices of a dish: less space between sizes than between dishes. */
+article fieldset {
+    margin-bottom: 1rem;
+}
+
+article fieldset:last-child {
+    margin-bottom: 0;
+}
+
+/* Actions side by side at the bottom of a card. */
+article footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+article footer form {
+    margin: 0;
+}
+
+article footer button {
+    margin: 0;
+}
+
+/* A link that is the page's action, alone in its paragraph: full width, easy to tap. */
+main p > [role="button"] {
+    display: block;
+    text-align: center;
+}
+
+/* Amounts sit in the last column: never split "R$" from the number. */
+main td:last-child,
+main th:last-child {
+    white-space: nowrap;
 }
 
 /* Wide tables scroll sideways on small screens instead of widening the page. */
