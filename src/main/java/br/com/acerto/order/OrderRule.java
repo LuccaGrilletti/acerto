@@ -1,7 +1,7 @@
 package br.com.acerto.order;
 
 /**
- * Business rules of orders, each with the message shown to the admin when broken.
+ * Business rules of orders, each with the message shown to the admin or the customer when broken.
  */
 public enum OrderRule {
 
@@ -21,7 +21,9 @@ public enum OrderRule {
     CANCELLATION_REASON_TOO_LONG("Motivo muito longo (até " + OrderCancellation.REASON_MAX_LENGTH + " caracteres)"),
     ALREADY_PICKED_UP("Este pedido já foi retirado"),
     PICKUP_BEFORE_DELIVERY_DAY("A retirada só pode ser confirmada a partir do dia do pedido"),
-    CUSTOMER_DEADLINE_PASSED("O prazo para cancelar este pedido acabou; fale com a gente");
+    CUSTOMER_DEADLINE_PASSED("O prazo para cancelar este pedido acabou; fale com a gente"),
+    ORDERING_CLOSED("Os pedidos para este prato já fecharam"),
+    DEBT_LIMIT_EXCEEDED("Com este pedido, sua conta passaria do limite; acerte o que está em aberto para continuar pedindo");
 
     private final String message;
 

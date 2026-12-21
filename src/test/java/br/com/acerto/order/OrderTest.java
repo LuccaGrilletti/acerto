@@ -119,7 +119,7 @@ class OrderTest {
                 OrderItem.of(mondayPanqueca, MealSize.SMALL, Set.of(), 1));
         UUID payment = UUID.randomUUID();
 
-        Order order = Order.place(CLIENT, MONDAY, items, CHARGE, payment, NOW);
+        Order order = Order.place(CLIENT, MONDAY, items, CHARGE, payment, OrderActor.ADMIN, NOW);
 
         assertEquals(CLIENT, order.getClientId());
         assertEquals(MONDAY, order.getDeliveryDate());
@@ -134,7 +134,7 @@ class OrderTest {
     @DisplayName("An order noted to pay later has no payment entry")
     void placesOrderToPayLater() {
         Order order = Order.place(CLIENT, MONDAY, List.of(OrderItem.of(mondayNhoque, MealSize.SMALL, Set.of(), 1)),
-                CHARGE, null, NOW);
+                CHARGE, null, OrderActor.ADMIN, NOW);
 
         assertFalse(order.isPaidOnTheSpot());
         assertNull(order.getPaymentEntryId());
@@ -143,7 +143,8 @@ class OrderTest {
     @Test
     @DisplayName("Rejects an empty order")
     void rejectsEmptyOrder() {
-        assertRule(OrderRule.EMPTY_ORDER, () -> Order.place(CLIENT, MONDAY, List.of(), CHARGE, null, NOW));
+        assertRule(OrderRule.EMPTY_ORDER,
+                () -> Order.place(CLIENT, MONDAY, List.of(), CHARGE, null, OrderActor.ADMIN, NOW));
         assertRule(OrderRule.EMPTY_ORDER, () -> Order.checkItems(MONDAY, null));
     }
 
@@ -154,7 +155,8 @@ class OrderTest {
                 OrderItem.of(mondayNhoque, MealSize.SMALL, Set.of(), 1),
                 OrderItem.of(tuesdayNhoque, MealSize.SMALL, Set.of(), 1));
 
-        assertRule(OrderRule.OFFERING_NOT_ON_DATE, () -> Order.place(CLIENT, MONDAY, items, CHARGE, null, NOW));
+        assertRule(OrderRule.OFFERING_NOT_ON_DATE,
+                () -> Order.place(CLIENT, MONDAY, items, CHARGE, null, OrderActor.ADMIN, NOW));
     }
 
     @Test
@@ -162,15 +164,19 @@ class OrderTest {
     void requiresLedgerLink() {
         List<OrderItem> items = List.of(OrderItem.of(mondayNhoque, MealSize.SMALL, Set.of(), 1));
 
-        assertThrows(IllegalArgumentException.class, () -> Order.place(CLIENT, MONDAY, items, null, null, NOW));
-        assertThrows(IllegalArgumentException.class, () -> Order.place(null, MONDAY, items, CHARGE, null, NOW));
+        assertThrows(IllegalArgumentException.class,
+                () -> Order.place(CLIENT, MONDAY, items, null, null, OrderActor.ADMIN, NOW));
+        assertThrows(IllegalArgumentException.class,
+                () -> Order.place(null, MONDAY, items, CHARGE, null, OrderActor.ADMIN, NOW));
+        assertThrows(IllegalArgumentException.class,
+                () -> Order.place(CLIENT, MONDAY, items, CHARGE, null, null, NOW));
     }
 
     @Test
     @DisplayName("Does not expose items or options for outside modification")
     void isUnmodifiable() {
         OrderItem item = OrderItem.of(mondayNhoque, MealSize.SMALL, Set.of(DishOption.WITHOUT_BEANS), 1);
-        Order order = Order.place(CLIENT, MONDAY, List.of(item), CHARGE, null, NOW);
+        Order order = Order.place(CLIENT, MONDAY, List.of(item), CHARGE, null, OrderActor.ADMIN, NOW);
 
         assertThrows(UnsupportedOperationException.class, () -> order.getItems().clear());
         assertThrows(UnsupportedOperationException.class, () -> item.getOptions().clear());
@@ -178,7 +184,7 @@ class OrderTest {
 
     private Order savedOrder(UUID payment) {
         Order order = Order.place(CLIENT, MONDAY, List.of(OrderItem.of(mondayNhoque, MealSize.SMALL, Set.of(), 1)),
-                CHARGE, payment, NOW);
+                CHARGE, payment, OrderActor.ADMIN, NOW);
         ReflectionTestUtils.setField(order, "id", UUID.randomUUID());
         return order;
     }

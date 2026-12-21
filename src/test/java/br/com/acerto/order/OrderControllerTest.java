@@ -122,7 +122,8 @@ class OrderControllerTest {
         List<OrderItem> items = List.of(
                 OrderItem.of(nhoque, MealSize.LARGE, Set.of(DishOption.WITHOUT_BEANS), 2),
                 OrderItem.of(panqueca, MealSize.SMALL, Set.of(), 1));
-        return Order.place(JANE_ID, MONDAY, items, UUID.randomUUID(), paid ? UUID.randomUUID() : null, NOW);
+        return Order.place(JANE_ID, MONDAY, items, UUID.randomUUID(), paid ? UUID.randomUUID() : null,
+                OrderActor.ADMIN, NOW);
     }
 
     @Test

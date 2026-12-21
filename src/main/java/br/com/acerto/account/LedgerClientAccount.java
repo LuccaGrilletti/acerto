@@ -32,6 +32,9 @@ class LedgerClientAccount implements ClientAccount {
     private final ClientRepository clientRepository;
     private final Clock clock;
 
+    // A customer placing their own order is charged for it (ADR-0013); ClientOrders checks the
+    // ordering window and the debt limit first, and the amount is the total of the order's items.
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('CLIENT') and principal.actsFor(#clientId))")
     @Override
     @Transactional
     public AccountEntry charge(UUID clientId, BigDecimal amount, String description) {

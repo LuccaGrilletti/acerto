@@ -47,16 +47,21 @@ public class Order {
     @Column(name = "payment_entry_id")
     private UUID paymentEntryId;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "placed_by", nullable = false, length = 10)
+    private OrderActor placedBy;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.PERSIST)
     @Getter(AccessLevel.NONE)
     private List<OrderItem> items = new ArrayList<>();
 
     private Order(UUID clientId, LocalDate deliveryDate, List<OrderItem> items, UUID chargeEntryId,
-                  UUID paymentEntryId, LocalDateTime placedAt) {
+                  UUID paymentEntryId, OrderActor placedBy, LocalDateTime placedAt) {
         this.clientId = clientId;
         this.deliveryDate = deliveryDate;
         this.chargeEntryId = chargeEntryId;
         this.paymentEntryId = paymentEntryId;
+        this.placedBy = placedBy;
         this.placedAt = placedAt;
         items.forEach(item -> {
             item.attachTo(this);
@@ -69,12 +74,12 @@ public class Order {
      * were already appended to the ledger for {@link #totalOf(List)}.
      */
     public static Order place(UUID clientId, LocalDate deliveryDate, List<OrderItem> items, UUID chargeEntryId,
-                              UUID paymentEntryId, LocalDateTime now) {
-        if (clientId == null || deliveryDate == null || chargeEntryId == null || now == null) {
-            throw new IllegalArgumentException("Client, delivery date, charge and time are required");
+                              UUID paymentEntryId, OrderActor placedBy, LocalDateTime now) {
+        if (clientId == null || deliveryDate == null || chargeEntryId == null || placedBy == null || now == null) {
+            throw new IllegalArgumentException("Client, delivery date, charge, who placed it and time are required");
         }
         checkItems(deliveryDate, items);
-        return new Order(clientId, deliveryDate, items, chargeEntryId, paymentEntryId, now);
+        return new Order(clientId, deliveryDate, items, chargeEntryId, paymentEntryId, placedBy, now);
     }
 
     /** Every item must belong to the delivery day; an order needs at least one item. */
