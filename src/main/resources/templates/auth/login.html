@@ -1,26 +1,27 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
     <title>Entrar</title>
 </head>
 <body>
-    <h1>Entrar</h1>
+    <main>
+        <h1>Entrar</h1>
 
-    <!-- One message for every failure, so the form does not reveal who has an account (ADR-0010). -->
-    <p th:if="${param.error}">E-mail ou senha inválidos.</p>
-    <p th:if="${param.logout}">Você saiu.</p>
-    <p th:if="${param.expired}">Sua sessão foi encerrada. Entre novamente.</p>
-    <p th:if="${param.access}">Senha definida. Entre com seu e-mail e a nova senha.</p>
+        <!-- One message for every failure, so the form does not reveal who has an account (ADR-0010). -->
+        <p th:if="${param.error}" role="alert">E-mail ou senha inválidos.</p>
+        <p th:if="${param.logout}">Você saiu.</p>
+        <p th:if="${param.expired}" role="alert">Sua sessão foi encerrada. Entre novamente.</p>
+        <p th:if="${param.access}">Senha definida. Entre com seu e-mail e a nova senha.</p>
 
-    <form th:action="@{/login}" method="post">
-        <label>E-mail
-            <input type="email" name="email" autocomplete="username" required autofocus>
-        </label>
-        <label>Senha
-            <input type="password" name="password" autocomplete="current-password" required>
-        </label>
-        <button type="submit">Entrar</button>
-    </form>
+        <form th:action="@{/login}" method="post">
+            <label>E-mail
+                <input type="email" name="email" autocomplete="username" required autofocus>
+            </label>
+            <label>Senha
+                <input type="password" name="password" autocomplete="current-password" required>
+            </label>
+            <button type="submit">Entrar</button>
+        </form>
+    </main>
 </body>
 </html>

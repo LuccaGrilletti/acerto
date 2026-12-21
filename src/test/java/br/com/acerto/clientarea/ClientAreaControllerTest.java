@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -97,6 +98,21 @@ class ClientAreaControllerTest {
                 .andExpect(content().string(containsString("+ R$ 50,00")))
                 .andExpect(content().string(containsString("- R$ 25,00")))
                 .andExpect(content().string(containsString("21/12/2026")));
+    }
+
+    @Test
+    @DisplayName("Pages use the shared layout: phone viewport, stylesheet and the current section marked")
+    void usesLayout() throws Exception {
+        when(service.statement(JANE)).thenReturn(new ClientStatement(BigDecimal.ZERO, List.of()));
+
+        mvc.perform(get("/client/statement").with(user(JANE)))
+                .andExpect(content().string(containsString("name=\"viewport\"")))
+                .andExpect(content().string(containsString("href=\"/css/acerto.css\"")))
+                .andExpect(content().string(containsString("<title>Extrato</title>")))
+                .andExpect(content().string(containsString(
+                        "href=\"/client/statement\" aria-current=\"page\"")))
+                .andExpect(content().string(not(containsString(
+                        "href=\"/client/orders\" aria-current"))));
     }
 
     @Test

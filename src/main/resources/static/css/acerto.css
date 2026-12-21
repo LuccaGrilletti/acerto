@@ -1,0 +1,35 @@
+/*
+ * Acerto: small additions on top of Pico CSS (classless build, in vendor/).
+ * Pages are plain semantic HTML; keep rules here few and tied to elements or ARIA roles.
+ */
+
+/* The logout form sits inside the navigation: no form spacing, and a button sized like a link. */
+nav form {
+    margin: 0;
+}
+
+nav button {
+    margin: 0;
+    padding: 0.25rem 0.75rem;
+}
+
+/* Feedback after an action. */
+[role="status"] {
+    color: var(--pico-ins-color);
+}
+
+[role="alert"] {
+    color: var(--pico-del-color);
+}
+
+/* Wide tables scroll sideways on small screens instead of widening the page. */
+main table {
+    display: block;
+    overflow-x: auto;
+}
+
+@media (min-width: 768px) {
+    main table {
+        display: table;
+    }
+}

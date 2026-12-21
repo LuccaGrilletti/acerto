@@ -82,6 +82,17 @@ class ClientOrdersControllerTest {
     }
 
     @Test
+    @DisplayName("Shows the outcome of the last action, announced to screen readers")
+    void showsFlashMessages() throws Exception {
+        when(clientOrders.list(JANE_ID)).thenReturn(List.of());
+
+        mvc.perform(get("/client/orders").with(user(JANE)).flashAttr("message", "Retirada confirmada."))
+                .andExpect(content().string(containsString("<p role=\"status\">Retirada confirmada.</p>")));
+        mvc.perform(get("/client/orders").with(user(JANE)).flashAttr("error", "O prazo acabou."))
+                .andExpect(content().string(containsString("<p role=\"alert\">O prazo acabou.</p>")));
+    }
+
+    @Test
     @DisplayName("Shows the full price struck through next to a promotional price")
     void showsPromotionalPrice() throws Exception {
         Dish nhoque = Dish.create("Nhoque", null, new BigDecimal("20"), new BigDecimal("25"), Set.of());

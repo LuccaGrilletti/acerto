@@ -1,35 +1,36 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
     <title th:text="${details.passwordReset} ? 'Nova senha' : 'Criar acesso'">Criar acesso</title>
 </head>
 <body>
-    <h1 th:text="${details.passwordReset} ? 'Nova senha' : 'Criar acesso'">Criar acesso</h1>
+    <main>
+        <h1 th:text="${details.passwordReset} ? 'Nova senha' : 'Criar acesso'">Criar acesso</h1>
 
-    <p th:text="|Olá, ${details.clientName}!|">Olá!</p>
-    <p th:if="${details.passwordReset}"
-       th:text="|Defina uma nova senha para entrar com ${details.currentEmail.get()}.|">Defina uma nova senha.</p>
-    <p th:unless="${details.passwordReset}">
-        Escolha o e-mail e a senha que você vai usar para ver seus pedidos e sua conta.</p>
+        <p th:text="|Olá, ${details.clientName}!|">Olá!</p>
+        <p th:if="${details.passwordReset}"
+           th:text="|Defina uma nova senha para entrar com ${details.currentEmail.get()}.|">Defina uma nova senha.</p>
+        <p th:unless="${details.passwordReset}">
+            Escolha o e-mail e a senha que você vai usar para ver seus pedidos e sua conta.</p>
 
-    <form th:action="@{/access/{token}(token=${token})}" th:object="${form}" method="post">
-        <label th:unless="${details.passwordReset}">E-mail
-            <input type="email" th:field="*{email}" autocomplete="username" required>
-        </label>
-        <p th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+        <form th:action="@{/access/{token}(token=${token})}" th:object="${form}" method="post">
+            <label th:unless="${details.passwordReset}">E-mail
+                <input type="email" th:field="*{email}" autocomplete="username" required>
+            </label>
+            <p th:if="${#fields.hasErrors('email')}" role="alert" th:errors="*{email}"></p>
 
-        <label>Senha (pelo menos 8 caracteres)
-            <input type="password" th:field="*{password}" autocomplete="new-password" required minlength="8">
-        </label>
-        <p th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></p>
+            <label>Senha (pelo menos 8 caracteres)
+                <input type="password" th:field="*{password}" autocomplete="new-password" required minlength="8">
+            </label>
+            <p th:if="${#fields.hasErrors('password')}" role="alert" th:errors="*{password}"></p>
 
-        <label>Repita a senha
-            <input type="password" th:field="*{passwordConfirmation}" autocomplete="new-password" required>
-        </label>
-        <p th:if="${#fields.hasErrors('passwordConfirmation')}" th:errors="*{passwordConfirmation}"></p>
+            <label>Repita a senha
+                <input type="password" th:field="*{passwordConfirmation}" autocomplete="new-password" required>
+            </label>
+            <p th:if="${#fields.hasErrors('passwordConfirmation')}" role="alert" th:errors="*{passwordConfirmation}"></p>
 
-        <button type="submit">Salvar</button>
-    </form>
+            <button type="submit">Salvar</button>
+        </form>
+    </main>
 </body>
 </html>

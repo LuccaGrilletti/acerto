@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<!--
+  Shared page parts. Pages keep their own <title> and pass it in:
+  <head th:replace="~{fragments/layout :: head(~{::title})}"><title>Extrato</title></head>
+  Styles come from files of this origin only: the content security policy allows no inline styles.
+-->
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title th:replace="${title}">Acerto</title>
+    <link rel="stylesheet" th:href="@{/css/vendor/pico.classless.min.css}">
+    <link rel="stylesheet" th:href="@{/css/acerto.css}">
+</head>
+<body>
+    <!-- Customer area navigation; "active" names the current section, marked for screen readers too. -->
+    <header th:fragment="client-header(active)">
+        <nav>
+            <ul>
+                <li><strong><a th:href="@{/client}">Acerto</a></strong></li>
+            </ul>
+            <ul>
+                <li><a th:href="@{/client/orders}" th:aria-current="${active == 'orders'} ? 'page'">Pedidos</a></li>
+                <li><a th:href="@{/client/statement}" th:aria-current="${active == 'statement'} ? 'page'">Extrato</a></li>
+                <li>
+                    <!-- Logout is a POST with the CSRF token, so another site cannot log the user out. -->
+                    <form th:action="@{/logout}" method="post">
+                        <button type="submit">Sair</button>
+                    </form>
+                </li>
+            </ul>
+        </nav>
+    </header>
+
+    <footer th:fragment="client-footer">
+        <small>Você entrou como <span sec:authentication="name">usuario@exemplo.com</span></small>
+    </footer>
+
+    <!-- Feedback after an action: flash attributes "message" (done) and "error" (refused). -->
+    <th:block th:fragment="flash">
+        <p th:if="${message}" role="status" th:text="${message}">Feito.</p>
+        <p th:if="${error}" role="alert" th:text="${error}">Não foi possível.</p>
+    </th:block>
+</body>
+</html>

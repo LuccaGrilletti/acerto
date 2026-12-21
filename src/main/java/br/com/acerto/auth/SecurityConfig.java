@@ -21,15 +21,21 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    /** Pages, with no inline scripts or styles; stylesheets will be served from this origin too. */
+    /**
+     * Pages, with no inline scripts or styles: stylesheets and scripts come from this origin only.
+     * Images may also be data: URIs, which the stylesheet uses for its icons and which cannot run code.
+     */
     private static final String CONTENT_SECURITY_POLICY =
-            "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'";
+            "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; "
+                    + "object-src 'none'";
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, SessionRegistry sessionRegistry) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login", "/error", "/access/**").permitAll()
+                        // Stylesheets and scripts hold no data and style the login page too.
+                        .requestMatchers("/css/**", "/js/**").permitAll()
                         .requestMatchers("/admin/**").hasRole(Role.ADMIN.name())
                         .requestMatchers("/client/**").hasRole(Role.CLIENT.name())
                         .anyRequest().authenticated())

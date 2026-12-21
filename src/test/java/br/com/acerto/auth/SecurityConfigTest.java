@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -125,5 +126,35 @@ class SecurityConfigTest {
                 .andExpect(header().string("Content-Security-Policy", containsString("frame-ancestors 'none'")))
                 .andExpect(header().string("Referrer-Policy", "no-referrer"))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    @DisplayName("The policy allows no inline styles or scripts, and data: only for images")
+    void noInlineCode() throws Exception {
+        mvc.perform(get("/admin/probe"))
+                .andExpect(header().string("Content-Security-Policy", containsString("img-src 'self' data:;")))
+                .andExpect(header().string("Content-Security-Policy", not(containsString("unsafe-inline"))))
+                .andExpect(header().string("Content-Security-Policy", not(containsString("unsafe-eval"))));
+    }
+
+    @Test
+    @WithAnonymousUser
+    @DisplayName("Stylesheets are public, so the login page is styled before anyone logs in")
+    void stylesheetsArePublic() throws Exception {
+        mvc.perform(get("/css/acerto.css"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/css/vendor/pico.classless.min.css"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @WithAnonymousUser
+    @DisplayName("The login page uses the shared layout, sized for phones")
+    void loginPageUsesLayout() throws Exception {
+        mvc.perform(get("/login"))
+                .andExpect(content().string(containsString("name=\"viewport\"")))
+                .andExpect(content().string(containsString("href=\"/css/acerto.css\"")))
+                .andExpect(content().string(containsString("<main>")));
     }
 }
