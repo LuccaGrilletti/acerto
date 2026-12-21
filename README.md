@@ -90,7 +90,8 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Customer area: balance, statement without internal reasons, orders with "Retirei" and cancel until the deadline; admin queue of orders without answer (with unit and integration tests)
 - [x] Customers placing their own orders: ordering window per sale mode, debt limit, always noted on the account (service, with unit and integration tests)
 - [x] Customer ordering screen: pick a day, choose meals, review the total and confirm; refused if prices changed since the review (with unit, integration and WebMvc tests)
-- [ ] Mobile-first layout (Pico.css): customer pages and login done; the customer's orders list and the admin screens pending
+- [x] Mobile-first layout for the customer area and login (Pico.css, checked at phone width in light and dark mode)
+- [ ] Same layout for the admin screens
 - [ ] Push reminders before the deadline (Web Push)
 - [ ] Login attempt throttling
 - [ ] PIX payments via API (QR code and webhook, with signature verification and idempotency)

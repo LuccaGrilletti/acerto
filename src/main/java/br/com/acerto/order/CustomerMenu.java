@@ -21,6 +21,12 @@ public record CustomerMenu(LocalDate date, List<Offering> offerings) {
         return offerings.isEmpty();
     }
 
+    /** Whether anything of the day can still be ordered now. */
+    public boolean isAnyAvailable() {
+        return offerings.stream().flatMap(offering -> offering.choices().stream())
+                .anyMatch(Choice::isAvailable);
+    }
+
     /**
      * One dish on the day, with the modifiers its dish allows and one choice per size it is sold
      * in (a stock offering registered with no meals of a size is not sold in that size).

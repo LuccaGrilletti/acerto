@@ -161,6 +161,20 @@ class ClientOrderingControllerTest {
     }
 
     @Test
+    @DisplayName("A day with nothing left to order shows no review button, and points to the other days")
+    void nothingAvailable() throws Exception {
+        when(clientOrders.menuFor(JANE_ID, MONDAY)).thenReturn(new CustomerMenu(MONDAY, List.of(
+                new CustomerMenu.Offering(NHOQUE, "Nhoque", null, SaleMode.STOCK, Set.of(),
+                        List.of(new CustomerMenu.Choice(MealSize.LARGE, new BigDecimal("25.00"), null, 5L,
+                                MONDAY.atTime(20, 0), false))))));
+
+        mvc.perform(get("/client/order/2026-12-21").with(user(JANE)))
+                .andExpect(content().string(containsString("Pedidos encerrados às 20:00")))
+                .andExpect(content().string(containsString("Os pedidos para este dia já fecharam ou acabaram.")))
+                .andExpect(content().string(not(containsString("Revisar pedido"))));
+    }
+
+    @Test
     @DisplayName("Says when a day has no menu")
     void emptyDay() throws Exception {
         when(clientOrders.menuFor(JANE_ID, MONDAY)).thenReturn(new CustomerMenu(MONDAY, List.of()));

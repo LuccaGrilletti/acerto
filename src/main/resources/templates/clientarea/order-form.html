@@ -61,7 +61,11 @@
                 </fieldset>
             </article>
 
-            <button type="submit">Revisar pedido</button>
+            <button th:if="${menu.anyAvailable}" type="submit">Revisar pedido</button>
+            <p th:unless="${menu.anyAvailable}">
+                Os pedidos para este dia já fecharam ou acabaram.
+                <a th:href="@{/client/order}">Veja os outros dias</a>.
+            </p>
         </form>
     </main>
 
