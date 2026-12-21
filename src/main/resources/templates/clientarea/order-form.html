@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
+    <title>Fazer pedido</title>
+</head>
+<body>
+    <header th:replace="~{fragments/layout :: client-header('order')}"></header>
+
+    <main>
+        <hgroup>
+            <h1>Fazer pedido</h1>
+            <p th:text="${#temporals.format(menu.date, 'EEEE, dd/MM')}">segunda-feira, 21/12</p>
+        </hgroup>
+        <p><a th:href="@{/client/order}">Escolher outro dia</a></p>
+
+        <p th:if="${menu.empty}">Não há cardápio para este dia.</p>
+
+        <!-- One row per dish and size; the quantity 0 leaves it out of the order. -->
+        <form th:unless="${menu.empty}" th:action="@{/client/order/{date}/review(date=${menu.date})}"
+              th:object="${form}" method="post">
+            <p th:each="err : ${#fields.globalErrors()}" role="alert" th:text="${err}">Não foi possível.</p>
+            <p th:if="${#fields.hasErrors('anyChosen')}" role="alert" th:errors="*{anyChosen}">Escolha.</p>
+            <p th:if="${#fields.hasErrors('rowsValid')}" role="alert" th:errors="*{rowsValid}">Confira.</p>
+
+            <article th:each="offering : ${menu.offerings}">
+                <header>
+                    <strong th:text="${offering.dishName}">Nhoque</strong>
+                    <br th:if="${offering.description}">
+                    <small th:if="${offering.description}" th:text="${offering.description}">Ao sugo</small>
+                </header>
+
+                <fieldset th:each="choice : ${offering.choices}"
+                          th:with="key=|${offering.id}:${choice.size}|">
+                    <legend>
+                        <span th:text="|Tamanho ${choice.size.label}|">Tamanho G</span>
+                        <del th:if="${choice.listPrice != null}"
+                             th:text="|R$ ${#numbers.formatDecimal(choice.listPrice, 1, 'POINT', 2, 'COMMA')}|">R$ 25,00</del>
+                        <strong th:text="|R$ ${#numbers.formatDecimal(choice.price, 1, 'POINT', 2, 'COMMA')}|">R$ 20,00</strong>
+                    </legend>
+
+                    <small th:if="${!choice.open}"
+                           th:text="|Pedidos encerrados às ${#temporals.format(choice.closesAt, 'HH:mm')}|">
+                        Pedidos encerrados às 20:00</small>
+                    <small th:if="${choice.open and choice.soldOut}">Esgotado</small>
+                    <small th:if="${choice.available and choice.remaining != null}"
+                           th:text="|Restam ${choice.remaining}|">Restam 3</small>
+                    <small th:if="${choice.available and choice.remaining == null}"
+                           th:text="|Encomenda até ${#temporals.format(choice.closesAt, 'dd/MM HH:mm')}|">
+                        Encomenda até 20/12 23:59</small>
+
+                    <th:block th:if="${choice.available}">
+                        <label>Quantidade
+                            <input type="number" min="0" inputmode="numeric"
+                                   th:max="${choice.remaining}" th:field="*{rows[__${key}__].quantity}">
+                        </label>
+                        <label th:each="option : ${offering.options}">
+                            <input type="checkbox" th:field="*{rows[__${key}__].options}" th:value="${option}">
+                            <span th:text="${option.label}">Sem feijão</span>
+                        </label>
+                    </th:block>
+                </fieldset>
+            </article>
+
+            <button type="submit">Revisar pedido</button>
+        </form>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: client-footer}"></footer>
+</body>
+</html>

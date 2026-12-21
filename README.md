@@ -89,7 +89,8 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Authentication and authorization: e-mail login, ADMIN / CLIENT roles on URLs and services, access links to create a login or reset a password, sessions ended on deactivation (with unit and integration tests)
 - [x] Customer area: balance, statement without internal reasons, orders with "Retirei" and cancel until the deadline; admin queue of orders without answer (with unit and integration tests)
 - [x] Customers placing their own orders: ordering window per sale mode, debt limit, always noted on the account (service, with unit and integration tests)
-- [ ] Customer ordering screen and mobile-first layout for the customer area
+- [x] Customer ordering screen: pick a day, choose meals, review the total and confirm; refused if prices changed since the review (with unit, integration and WebMvc tests)
+- [ ] Mobile-first layout (Pico.css): customer pages and login done; the customer's orders list and the admin screens pending
 - [ ] Push reminders before the deadline (Web Push)
 - [ ] Login attempt throttling
 - [ ] PIX payments via API (QR code and webhook, with signature verification and idempotency)
@@ -118,7 +119,7 @@ export ACERTO_ADMIN_EMAIL=admin@example.com
 export ACERTO_ADMIN_PASSWORD='choose a long password'
 ```
 
-In PowerShell: `$env:ACERTO_ADMIN_EMAIL = "admin@example.com"` and `$env:ACERTO_ADMIN_PASSWORD = "..."`. Then log in at `/login`. Admin screens: `/admin/clients`, `/admin/dishes`, `/admin/menus`, `/admin/orders` and `/admin/accounts`. To give a client access, use "Gerar link de acesso" on the client list and send the link; customers land on `/client`, with their statement and orders. Orders left without an answer after the deadline are listed at `/admin/orders/unsettled`.
+In PowerShell: `$env:ACERTO_ADMIN_EMAIL = "admin@example.com"` and `$env:ACERTO_ADMIN_PASSWORD = "..."`. Then log in at `/login`. Admin screens: `/admin/clients`, `/admin/dishes`, `/admin/menus`, `/admin/orders` and `/admin/accounts`. To give a client access, use "Gerar link de acesso" on the client list and send the link; customers land on `/client`, place orders at `/client/order` and see their statement and orders. Orders left without an answer after the deadline are listed at `/admin/orders/unsettled`.
 
 In production, run with the `prod` profile, which marks the session cookie `Secure` (HTTPS is mandatory). Access links are built from the request's host, so behind a reverse proxy the forwarded headers must be honored.
 

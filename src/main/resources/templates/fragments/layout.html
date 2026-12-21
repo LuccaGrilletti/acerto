@@ -21,7 +21,8 @@
                 <li><strong><a th:href="@{/client}">Acerto</a></strong></li>
             </ul>
             <ul>
-                <li><a th:href="@{/client/orders}" th:aria-current="${active == 'orders'} ? 'page'">Pedidos</a></li>
+                <li><a th:href="@{/client/order}" th:aria-current="${active == 'order'} ? 'page'">Pedir</a></li>
+                <li><a th:href="@{/client/orders}" th:aria-current="${active == 'orders'} ? 'page'">Meus pedidos</a></li>
                 <li><a th:href="@{/client/statement}" th:aria-current="${active == 'statement'} ? 'page'">Extrato</a></li>
                 <li>
                     <!-- Logout is a POST with the CSRF token, so another site cannot log the user out. -->

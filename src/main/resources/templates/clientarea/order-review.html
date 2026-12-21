@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
+    <title>Confira seu pedido</title>
+</head>
+<body>
+    <header th:replace="~{fragments/layout :: client-header('order')}"></header>
+
+    <main>
+        <hgroup>
+            <h1>Confira seu pedido</h1>
+            <p th:text="${#temporals.format(preview.deliveryDate, 'EEEE, dd/MM')}">segunda-feira, 21/12</p>
+        </hgroup>
+
+        <p th:if="${notice}" role="alert" th:text="${notice}">Os preços mudaram.</p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Marmita</th>
+                    <th>Preço</th>
+                    <th>Subtotal</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="item : ${preview.items}">
+                    <td>
+                        <span th:text="|${item.quantity}x ${item.dishName} ${item.size.label}|">2x Nhoque G</span>
+                        <span th:each="option : ${item.options}" th:text="|(${option.label})|">(Sem feijão)</span>
+                    </td>
+                    <td>
+                        <del th:if="${item.promotional}"
+                             th:text="|R$ ${#numbers.formatDecimal(item.listPrice, 1, 'POINT', 2, 'COMMA')}|">R$ 25,00</del>
+                        <span th:text="|R$ ${#numbers.formatDecimal(item.unitPrice, 1, 'POINT', 2, 'COMMA')}|">R$ 20,00</span>
+                    </td>
+                    <td th:text="|R$ ${#numbers.formatDecimal(item.subtotal, 1, 'POINT', 2, 'COMMA')}|">R$ 40,00</td>
+                </tr>
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th colspan="2">Total</th>
+                    <th th:text="|R$ ${#numbers.formatDecimal(preview.total, 1, 'POINT', 2, 'COMMA')}|">R$ 40,00</th>
+                </tr>
+            </tfoot>
+        </table>
+
+        <p>
+            O valor fica anotado na sua conta.
+            <span th:if="${preview.balanceAfter.signum() > 0}"
+                  th:text="|Com este pedido, você vai dever R$ ${#numbers.formatDecimal(preview.balanceAfter, 1, 'POINT', 2, 'COMMA')}.|">
+                Com este pedido, você vai dever R$ 40,00.</span>
+            <span th:if="${preview.balanceAfter.signum() < 0}"
+                  th:text="|Com este pedido, você ainda fica com crédito de R$ ${#numbers.formatDecimal(preview.balanceAfter.abs(), 1, 'POINT', 2, 'COMMA')}.|">
+                Você ainda fica com crédito.</span>
+            <span th:if="${preview.balanceAfter.signum() == 0}">Com este pedido, sua conta fica em dia.</span>
+        </p>
+        <p th:text="|Você pode cancelar até ${#temporals.format(preview.cancelUntil, 'dd/MM HH:mm')}.|">
+            Você pode cancelar até 21/12 23:30.</p>
+
+        <!-- The chosen rows travel in both forms, so nothing is kept on the server between steps. -->
+        <form th:action="@{/client/order/{date}(date=${preview.deliveryDate})}" method="post">
+            <th:block th:replace="~{::chosen-rows}"></th:block>
+            <input type="hidden" name="reviewedTotal" th:value="${preview.total}">
+            <button type="submit">Confirmar pedido</button>
+        </form>
+
+        <form th:action="@{/client/order/{date}/edit(date=${preview.deliveryDate})}" method="post">
+            <th:block th:fragment="chosen-rows">
+                <th:block th:each="row : ${form.chosenRows}">
+                    <input type="hidden" th:name="|rows[${row.key}].quantity|" th:value="${row.value.quantity}">
+                    <input type="hidden" th:each="option : ${row.value.options}"
+                           th:name="|rows[${row.key}].options|" th:value="${option}">
+                </th:block>
+            </th:block>
+            <button type="submit">Alterar</button>
+        </form>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: client-footer}"></footer>
+</body>
+</html>

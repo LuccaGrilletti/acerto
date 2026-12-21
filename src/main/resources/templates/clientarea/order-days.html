@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
+    <title>Fazer pedido</title>
+</head>
+<body>
+    <header th:replace="~{fragments/layout :: client-header('order')}"></header>
+
+    <main>
+        <h1>Fazer pedido</h1>
+
+        <p th:if="${#lists.isEmpty(days)}">Nenhum cardápio aberto para pedidos agora. Volte mais tarde!</p>
+
+        <th:block th:unless="${#lists.isEmpty(days)}">
+            <p>Para qual dia?</p>
+            <nav>
+                <ul>
+                    <li th:each="day : ${days}">
+                        <a th:href="@{/client/order/{date}(date=${day})}"
+                           th:text="${#temporals.format(day, 'EEEE, dd/MM')}">segunda-feira, 21/12</a>
+                    </li>
+                </ul>
+            </nav>
+        </th:block>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: client-footer}"></footer>
+</body>
+</html>

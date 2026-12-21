@@ -15,6 +15,8 @@
            th:text="|Você tem crédito de R$ ${#numbers.formatDecimal(home.balance.abs(), 1, 'POINT', 2, 'COMMA')}|">Crédito</p>
         <p th:unless="${home.owes() or home.hasCredit()}">Sua conta está em dia.</p>
 
+        <p><a th:href="@{/client/order}" role="button">Fazer pedido</a></p>
+
         <ul>
             <li><a th:href="@{/client/orders}">Meus pedidos</a></li>
             <li><a th:href="@{/client/statement}">Extrato</a></li>
