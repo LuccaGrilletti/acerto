@@ -4,12 +4,12 @@ A small web app to manage orders and payments for a family home-cooked meal ("ma
 
 Customers pick up meals throughout the month and settle everything at once, so the balance owed per customer has to be tracked reliably. Today this is done with notes and WhatsApp messages. Acerto replaces that with a proper record of orders, payments and outstanding balances.
 
-> **Status:** early development. The project skeleton, the first entity and the core architecture decisions are in place; features are being built incrementally.
+> **Status:** in development. The admin and customer areas work end to end, including customers placing their own orders; login throttling, deployment and online payments come before real use.
 
 ## Goals
 
 - **Admin area:** edit the weekly menu, register orders, record payments, see who owes what.
-- **Customer area:** see recent orders and open balances.
+- **Customer area:** place orders from the published menu, see recent orders and the balance, confirm pickups.
 - **Focus on backend and business rules.** The UI is server-rendered and intentionally simple.
 
 ## Tech stack
@@ -18,7 +18,7 @@ Customers pick up meals throughout the month and settle everything at once, so t
 |---|---|
 | Language / build | Java 25, Maven |
 | Framework | Spring Boot 4.1 (Web MVC, Data JPA, Validation, Security) |
-| Views | Thymeleaf, session-based authentication |
+| Views | Thymeleaf, Pico CSS (classless, served from the app), session-based authentication |
 | Database | PostgreSQL 17 (Docker Compose for local development) |
 | Migrations | Flyway |
 | Other | Lombok |
@@ -49,6 +49,7 @@ Design decisions:
 - Pragmatic hexagonal approach: the JPA entity doubles as the domain model and carries its own invariants, and ports are introduced only at real boundaries, such as the client account and the payment gateway ([ADR-0002](docs/adr/0002-jpa-entity-as-domain-model.md)).
 - Authentication is session-based with Spring Security, with CSRF protection on; external webhooks are authenticated by signature, not by session ([ADR-0003](docs/adr/0003-session-based-authentication.md)). Authorization is checked twice: on URL groups (`/admin/**`, `/client/**`) and with `@PreAuthorize` on the services, where a customer may read only their own account.
 - Business rules live in services and entities, never in controllers, so a REST layer can be added later without rework.
+- Pages are mobile first and share Thymeleaf fragments; styles come from Pico CSS and one small stylesheet, both served by the app, so the content security policy allows no third-party or inline code ([ADR-0014](docs/adr/0014-mobile-first-layout-with-pico.md)).
 - Schema is owned by Flyway; Hibernate runs with `ddl-auto: validate`.
 - Planned experiment: an event-sourced implementation of the client account with Axon Framework (open-source modules only), on a separate branch and compared against the ledger once the first version is in use.
 
@@ -71,6 +72,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 | [0011](docs/adr/0011-cancellation-keeps-money-as-credit.md) | Cancelling keeps the money as credit; no manual reversals (supersedes 0008) |
 | [0012](docs/adr/0012-customer-area-pickups-and-deadline.md) | Customer area: statement labels, pickup confirmation and the 23:30 deadline |
 | [0013](docs/adr/0013-customer-orders-window-and-debt-limit.md) | Customer orders: ordering window, debt limit and the ordering screen |
+| [0014](docs/adr/0014-mobile-first-layout-with-pico.md) | Mobile-first layout with Pico CSS, served from this origin |
 
 ## Current state
 

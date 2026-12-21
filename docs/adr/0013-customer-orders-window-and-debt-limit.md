@@ -35,16 +35,21 @@ work, so some of the values below are placeholders to build the logic on.
 - **Orders record who placed them** (`placed_by`: `CLIENT` or `ADMIN`). The
   admin path keeps its old behaviour: any day, any time, paid on the spot or
   noted.
-- **The ordering screen.** The customer picks a day, then sees every offering
-  of that day with one line per dish and size: price (the full price struck
-  through when promotional), what is left of stock offerings, or the pre-order
-  deadline. Closed or sold-out offerings stay visible, disabled, with the time
-  they closed, so a dish does not silently disappear. Modifiers apply to all
-  meals of a line; different modifiers for meals of the same dish and size
-  take a second order, which is rare. Before placing, the customer reviews the
-  items and the total and confirms. The review runs every rule of placing and
-  records nothing. The screen asks the same policies the service uses whether
-  an offering is open, so it never offers what placing would refuse.
+- **The ordering screen.** The customer picks one of the days that still have
+  something open, then sees every offering of that day with one line per dish
+  and size (a stock offering registered with no meals of a size is not sold in
+  that size): price (the full price struck through when promotional), what is
+  left of stock offerings, or the pre-order deadline. Closed offerings stay
+  visible without a quantity field, with the time they closed, and sold-out
+  ones say so, so a dish does not silently disappear; a day with nothing left
+  offers no review. Modifiers apply to all meals of a line; different
+  modifiers for meals of the same dish and size take a second order, which is
+  rare. Before placing, the customer reviews the items, the total and the
+  balance after the order, and confirms or goes back to change it with the
+  meals kept. The review runs every rule of placing and records nothing; the
+  chosen meals travel in the review's forms, so the server keeps nothing
+  between steps. The screen and the checks share one computation of when an
+  offering closes, so the screen never offers what placing would refuse.
 - **The confirmation carries the reviewed total.** If a price or promotion
   changed between the review and the confirmation, the order is refused and
   the review is shown again with the new total, so nobody is charged an amount
