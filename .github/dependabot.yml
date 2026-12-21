@@ -1,0 +1,28 @@
+# Version updates. Security updates are enabled in the repository settings and do not need this file.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    # Spring Boot's parent manages most versions, so its updates come grouped in one pull request.
+    groups:
+      spring-boot:
+        patterns:
+          - "org.springframework.boot:*"
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # A major PostgreSQL upgrade needs a dump and restore, and the Testcontainers image in
+      # TestcontainersConfiguration must move with it: done by hand, never by a bot.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
