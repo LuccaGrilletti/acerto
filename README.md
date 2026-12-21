@@ -39,6 +39,7 @@ Design decisions:
 - **Prices are snapshotted** in each order item, so changing the menu never rewrites history.
 - **Menus are built from a dish catalog.** Each offering (a dish on a day) is sold either from fixed P/G stock or by pre-order until a configurable deadline (default 23:59 of the previous day). Menus are drafts until published ([ADR-0005](docs/adr/0005-weekly-menu-sale-modes.md)).
 - **Clients with history are deactivated, not removed.**
+- **Customers place their own orders**, always noted on the account until payments are online. Stock offerings take orders until a cutoff of their day (20:00 for now), pre-orders until their deadline, and never past the customer deadline; the balance after an order may not exceed a debt limit (R$ 300 for now) ([ADR-0013](docs/adr/0013-customer-orders-window-and-debt-limit.md)).
 - **Customers see their own account and orders.** Their statement is a projection with labels and amounts, never the reasons the admin wrote. They confirm a pickup ("Retirei") or cancel until 23:30 of the delivery day; orders left without an answer go to the admin's queue, and silence never cancels an order ([ADR-0012](docs/adr/0012-customer-area-pickups-and-deadline.md)).
 - **Logins are users separate from clients.** The admin sends a client a single-use, expiring link over WhatsApp, and the client chooses their login e-mail and password there; the same kind of link resets a forgotten password. Only the link's hash is stored. Deactivating a client blocks the login and ends open sessions ([ADR-0010](docs/adr/0010-user-accounts-and-access-links.md)).
 
@@ -69,6 +70,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 | [0010](docs/adr/0010-user-accounts-and-access-links.md) | User accounts, e-mail login and single-use access links |
 | [0011](docs/adr/0011-cancellation-keeps-money-as-credit.md) | Cancelling keeps the money as credit; no manual reversals (supersedes 0008) |
 | [0012](docs/adr/0012-customer-area-pickups-and-deadline.md) | Customer area: statement labels, pickup confirmation and the 23:30 deadline |
+| [0013](docs/adr/0013-customer-orders-window-and-debt-limit.md) | Customer orders: ordering window, debt limit and the ordering screen |
 
 ## Current state
 
@@ -86,7 +88,8 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Client account ledger and balance calculation (payments and adjustments; admin screens, with unit and integration tests)
 - [x] Authentication and authorization: e-mail login, ADMIN / CLIENT roles on URLs and services, access links to create a login or reset a password, sessions ended on deactivation (with unit and integration tests)
 - [x] Customer area: balance, statement without internal reasons, orders with "Retirei" and cancel until the deadline; admin queue of orders without answer (with unit and integration tests)
-- [ ] Customers placing their own orders (cutoffs per sale mode)
+- [x] Customers placing their own orders: ordering window per sale mode, debt limit, always noted on the account (service, with unit and integration tests)
+- [ ] Customer ordering screen and mobile-first layout for the customer area
 - [ ] Push reminders before the deadline (Web Push)
 - [ ] Login attempt throttling
 - [ ] PIX payments via API (QR code and webhook, with signature verification and idempotency)
@@ -119,7 +122,7 @@ In PowerShell: `$env:ACERTO_ADMIN_EMAIL = "admin@example.com"` and `$env:ACERTO_
 
 In production, run with the `prod` profile, which marks the session cookie `Secure` (HTTPS is mandatory). Access links are built from the request's host, so behind a reverse proxy the forwarded headers must be honored.
 
-The business time zone (`acerto.time-zone`) and the pre-order deadline (`acerto.menu.pre-order`: `days-before`, `closing-time`) how long access links last (`acerto.access-link.validity`) and the customer's deadline to cancel or confirm a pickup (`acerto.order.customer-deadline`) are configured in `application.yaml`.
+The business time zone (`acerto.time-zone`), the pre-order deadline (`acerto.menu.pre-order`: `days-before`, `closing-time`), how long access links last (`acerto.access-link.validity`), the customer's deadline to cancel or confirm a pickup (`acerto.order.customer-deadline`) and the rules for customer orders (`acerto.order.customer-ordering`: `stock-cutoff`, `debt-limit`) are configured in `application.yaml`.
 
 ## Data and privacy
 
