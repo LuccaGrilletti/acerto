@@ -36,4 +36,12 @@ public interface MenuOfferingRepository extends JpaRepository<MenuOffering, UUID
             order by d.name
             """)
     List<MenuOffering> findOrderableOn(@Param("date") LocalDate date);
+
+    /** Offerings of published menus from a day on, with their dishes, by day. */
+    @Query("""
+            select o from MenuOffering o join fetch o.dish d join o.weeklyMenu m
+            where o.date >= :from and m.status = br.com.acerto.menu.MenuStatus.PUBLISHED
+            order by o.date, d.name
+            """)
+    List<MenuOffering> findOrderableFrom(@Param("from") LocalDate from);
 }

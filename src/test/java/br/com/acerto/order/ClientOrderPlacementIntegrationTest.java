@@ -32,6 +32,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -44,8 +45,8 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Customers placing their own orders (ADR-0013): the ordering window of each sale mode, the debt
- * limit and ownership. Uses the defaults of application.yaml: stock closes at 20:00 of its day,
+ * Customers placing their own orders (ADR-0013): the menu they see, the review, the ordering
+ * window of each sale mode, the debt limit, prices changed since the review and ownership. Uses the defaults of application.yaml: stock closes at 20:00 of its day,
  * pre-orders at 23:59 of the day before, the debt limit is R$ 300.
  */
 @SpringBootTest
@@ -96,6 +97,9 @@ class ClientOrderPlacementIntegrationTest {
     private UUID panquecaMonday;
     /** Pre-order, R$ 30.00 for G; closes Monday 23:59. */
     private UUID lasanhaTuesday;
+    private UUID menu;
+    /** The G price of each offering, which a customer would have seen when reviewing. */
+    private Map<UUID, BigDecimal> largePrices;
 
     @BeforeEach
     void setUp() {
@@ -110,11 +114,13 @@ class ClientOrderPlacementIntegrationTest {
                 Set.of()).getId();
         UUID lasanha = dishService.register("Lasanha", null, new BigDecimal("24.00"), new BigDecimal("30.00"),
                 Set.of()).getId();
-        UUID menu = menuService.createForWeekOf(MONDAY).getId();
+        menu = menuService.createForWeekOf(MONDAY).getId();
         nhoqueMonday = menuService.addStockOffering(menu, MONDAY, nhoque, 0, 10).getId();
         panquecaMonday = menuService.addStockOffering(menu, MONDAY, panqueca, 0, 10).getId();
         lasanhaTuesday = menuService.addPreOrderOffering(menu, TUESDAY, lasanha).getId();
         menuService.publish(menu);
+        largePrices = Map.of(nhoqueMonday, new BigDecimal("25.00"), panquecaMonday, new BigDecimal("22.00"),
+                lasanhaTuesday, new BigDecimal("30.00"));
     }
 
     @AfterEach
@@ -134,8 +140,11 @@ class ClientOrderPlacementIntegrationTest {
                 UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities()));
     }
 
+    /** Places G meals of one offering, as reviewed at the offering's current price. */
     private Order place(UUID client, LocalDate day, UUID offering, int quantity) {
-        return clientOrders.place(client, day, List.of(new OrderLine(offering, MealSize.LARGE, Set.of(), quantity)));
+        BigDecimal reviewed = largePrices.getOrDefault(offering, BigDecimal.ZERO).multiply(BigDecimal.valueOf(quantity));
+        return clientOrders.place(client, day, List.of(new OrderLine(offering, MealSize.LARGE, Set.of(), quantity)),
+                reviewed);
     }
 
     private BigDecimal balanceOf(UUID client) {
@@ -246,7 +255,7 @@ class ClientOrderPlacementIntegrationTest {
         // R$ 382.00 alone would pass the limit; with R$ 100.00 of credit the balance ends at R$ 282.00.
         clientOrders.place(jane, MONDAY, List.of(
                 new OrderLine(nhoqueMonday, MealSize.LARGE, Set.of(), 10),
-                new OrderLine(panquecaMonday, MealSize.LARGE, Set.of(), 6)));
+                new OrderLine(panquecaMonday, MealSize.LARGE, Set.of(), 6)), new BigDecimal("382.00"));
 
         assertEquals(new BigDecimal("282.00"), balanceOf(jane));
     }
@@ -309,8 +318,142 @@ class ClientOrderPlacementIntegrationTest {
         assertRule(OrderRule.CLIENT_INACTIVE, () -> place(john, MONDAY, nhoqueMonday, 1));
 
         asClient(jane);
-        assertRule(OrderRule.EMPTY_ORDER, () -> clientOrders.place(jane, MONDAY, List.of()));
+        assertRule(OrderRule.EMPTY_ORDER, () -> clientOrders.place(jane, MONDAY, List.of(), BigDecimal.ZERO));
         assertRule(OrderRule.OFFERING_NOT_FOUND, () -> place(jane, MONDAY, UUID.randomUUID(), 1));
         assertEquals(0, orderCount());
+    }
+
+    @Test
+    @DisplayName("A price changed since the review refuses the order; the reviewed price is charged otherwise")
+    void priceChangedSinceReview() {
+        asClient(jane);
+        List<OrderLine> lines = List.of(new OrderLine(nhoqueMonday, MealSize.LARGE, Set.of(), 2));
+        BigDecimal reviewed = clientOrders.preview(jane, MONDAY, lines).total();
+
+        asAdmin();
+        menuService.setPromotionalPrices(menu, nhoqueMonday, null, new BigDecimal("20.00"));
+        asClient(jane);
+
+        assertRule(OrderRule.PRICE_CHANGED, () -> clientOrders.place(jane, MONDAY, lines, reviewed));
+        assertEquals(0, orderCount());
+
+        BigDecimal reviewedAgain = clientOrders.preview(jane, MONDAY, lines).total();
+        assertEquals(new BigDecimal("40.00"), reviewedAgain);
+        assertEquals(new BigDecimal("40.00"), clientOrders.place(jane, MONDAY, lines, reviewedAgain).getTotal());
+    }
+
+    @Test
+    @DisplayName("The review shows the total and the balance after the order, and records nothing")
+    void previewRecordsNothing() {
+        account.adjust(jane, new BigDecimal("10.00"), "Saldo anterior");
+        asClient(jane);
+
+        OrderPreview preview = clientOrders.preview(jane, MONDAY, List.of(
+                new OrderLine(nhoqueMonday, MealSize.LARGE, Set.of(), 2)));
+
+        assertEquals(new BigDecimal("50.00"), preview.total());
+        assertEquals(new BigDecimal("60.00"), preview.balanceAfter());
+        assertEquals(MONDAY.atTime(23, 30), preview.cancelUntil());
+        assertEquals("Nhoque", preview.items().getFirst().getDishName());
+        assertEquals(0, orderCount());
+        assertEquals(new BigDecimal("10.00"), balanceOf(jane));
+    }
+
+    @Test
+    @DisplayName("The review applies the same rules as placing")
+    void previewAppliesTheRules() {
+        account.adjust(jane, new BigDecimal("290.00"), "Saldo anterior");
+        asClient(jane);
+        assertRule(OrderRule.DEBT_LIMIT_EXCEEDED, () -> clientOrders.preview(jane, MONDAY, List.of(
+                new OrderLine(nhoqueMonday, MealSize.LARGE, Set.of(), 1))));
+
+        clock.set(MONDAY.atTime(20, 0));
+        assertRule(OrderRule.ORDERING_CLOSED, () -> clientOrders.preview(jane, MONDAY, List.of(
+                new OrderLine(nhoqueMonday, MealSize.LARGE, Set.of(), 1))));
+
+        asClient(john);
+        assertThrows(AuthorizationDeniedException.class, () -> clientOrders.preview(jane, MONDAY, List.of(
+                new OrderLine(nhoqueMonday, MealSize.LARGE, Set.of(), 1))));
+    }
+
+    @Test
+    @DisplayName("The menu shows prices, what is left and only the sizes each offering is sold in")
+    void menuForADay() {
+        asAdmin();
+        menuService.setPromotionalPrices(menu, panquecaMonday, null, new BigDecimal("19.00"));
+        asClient(john);
+        place(john, MONDAY, nhoqueMonday, 3);
+        asClient(jane);
+
+        CustomerMenu monday = clientOrders.menuFor(jane, MONDAY);
+
+        assertEquals(List.of("Nhoque", "Panqueca"),
+                monday.offerings().stream().map(CustomerMenu.Offering::dishName).toList());
+        CustomerMenu.Offering nhoque = monday.offerings().getFirst();
+        // Registered with no P meals: sold in G only.
+        assertEquals(1, nhoque.choices().size());
+        CustomerMenu.Choice nhoqueG = nhoque.choices().getFirst();
+        assertEquals(MealSize.LARGE, nhoqueG.size());
+        assertEquals(7L, nhoqueG.remaining());
+        assertEquals(new BigDecimal("25.00"), nhoqueG.price());
+        assertNull(nhoqueG.listPrice());
+        assertEquals(MONDAY.atTime(20, 0), nhoqueG.closesAt());
+        assertTrue(nhoqueG.isAvailable());
+
+        CustomerMenu.Choice panquecaG = monday.offerings().get(1).choices().getFirst();
+        assertEquals(new BigDecimal("19.00"), panquecaG.price());
+        assertEquals(new BigDecimal("22.00"), panquecaG.listPrice());
+
+        CustomerMenu.Offering lasanha = clientOrders.menuFor(jane, TUESDAY).offerings().getFirst();
+        assertEquals(List.of(MealSize.SMALL, MealSize.LARGE),
+                lasanha.choices().stream().map(CustomerMenu.Choice::size).toList());
+        assertNull(lasanha.choices().getFirst().remaining());
+        assertEquals(MONDAY.atTime(23, 59), lasanha.choices().getFirst().closesAt());
+    }
+
+    @Test
+    @DisplayName("Closed and sold-out offerings stay on the menu, marked as not available")
+    void menuKeepsClosedAndSoldOut() {
+        asClient(john);
+        place(john, MONDAY, panquecaMonday, 10);
+        asClient(jane);
+
+        CustomerMenu.Choice panqueca = clientOrders.menuFor(jane, MONDAY).offerings().get(1).choices().getFirst();
+        assertTrue(panqueca.isSoldOut());
+        assertFalse(panqueca.isAvailable());
+
+        clock.set(MONDAY.atTime(20, 0));
+        CustomerMenu.Choice nhoque = clientOrders.menuFor(jane, MONDAY).offerings().getFirst().choices().getFirst();
+        assertFalse(nhoque.open());
+        assertFalse(nhoque.isAvailable());
+        assertEquals(2, clientOrders.menuFor(jane, MONDAY).offerings().size());
+    }
+
+    @Test
+    @DisplayName("Lists the days that still take orders, from today on")
+    void orderableDays() {
+        asClient(jane);
+        assertEquals(List.of(MONDAY, TUESDAY), clientOrders.orderableDays(jane));
+
+        // Monday's stock closes at 20:00; Tuesday's pre-order is still open until 23:59.
+        clock.set(MONDAY.atTime(20, 0));
+        assertEquals(List.of(TUESDAY), clientOrders.orderableDays(jane));
+
+        clock.set(MONDAY.atTime(23, 59));
+        assertEquals(List.of(), clientOrders.orderableDays(jane));
+    }
+
+    @Test
+    @DisplayName("A draft menu is not shown to customers")
+    void draftMenusAreHidden() {
+        asAdmin();
+        UUID dish = dishService.register("Feijoada", null, new BigDecimal("20.00"), new BigDecimal("28.00"),
+                Set.of()).getId();
+        UUID draft = menuService.createForWeekOf(MONDAY.plusWeeks(1)).getId();
+        menuService.addStockOffering(draft, MONDAY.plusWeeks(1), dish, 5, 5);
+        asClient(jane);
+
+        assertEquals(List.of(MONDAY, TUESDAY), clientOrders.orderableDays(jane));
+        assertTrue(clientOrders.menuFor(jane, MONDAY.plusWeeks(1)).isEmpty());
     }
 }

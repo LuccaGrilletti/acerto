@@ -23,7 +23,8 @@ public enum OrderRule {
     PICKUP_BEFORE_DELIVERY_DAY("A retirada só pode ser confirmada a partir do dia do pedido"),
     CUSTOMER_DEADLINE_PASSED("O prazo para cancelar este pedido acabou; fale com a gente"),
     ORDERING_CLOSED("Os pedidos para este prato já fecharam"),
-    DEBT_LIMIT_EXCEEDED("Com este pedido, sua conta passaria do limite; acerte o que está em aberto para continuar pedindo");
+    DEBT_LIMIT_EXCEEDED("Com este pedido, sua conta passaria do limite; acerte o que está em aberto para continuar pedindo"),
+    PRICE_CHANGED("Os preços mudaram desde que você revisou o pedido; confira o novo total");
 
     private final String message;
 

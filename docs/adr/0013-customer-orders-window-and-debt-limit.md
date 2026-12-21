@@ -42,9 +42,14 @@ work, so some of the values below are placeholders to build the logic on.
   they closed, so a dish does not silently disappear. Modifiers apply to all
   meals of a line; different modifiers for meals of the same dish and size
   take a second order, which is rare. Before placing, the customer reviews the
-  items and the total and confirms. The screen asks the same policies the
-  service uses whether an offering is open, so it never offers what placing
-  would refuse.
+  items and the total and confirms. The review runs every rule of placing and
+  records nothing. The screen asks the same policies the service uses whether
+  an offering is open, so it never offers what placing would refuse.
+- **The confirmation carries the reviewed total.** If a price or promotion
+  changed between the review and the confirmation, the order is refused and
+  the review is shown again with the new total, so nobody is charged an amount
+  they did not see. Stock running out or the window closing in between is
+  refused as usual.
 
 ## Alternatives considered
 

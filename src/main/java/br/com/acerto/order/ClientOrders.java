@@ -4,6 +4,10 @@ import br.com.acerto.account.ClientAccount;
 import br.com.acerto.client.Client;
 import br.com.acerto.client.ClientNotFoundException;
 import br.com.acerto.client.ClientRepository;
+import br.com.acerto.menu.DishOption;
+import br.com.acerto.menu.MealSize;
+import br.com.acerto.menu.MenuOffering;
+import br.com.acerto.menu.MenuOfferingRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -14,17 +18,20 @@ import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * What a customer does with their own orders: place them within the ordering window and the debt
- * limit (ADR-0013), see them, say they picked one up, or cancel it until the deadline of its
- * delivery day (ADR-0012). Every method takes the client id, which the
+ * What a customer does with their own orders: see what is on the menu, review and place an order
+ * within the ordering window and the debt limit (ADR-0013), see their orders, say they picked one
+ * up, or cancel it until the deadline of its delivery day (ADR-0012). Every method takes the client id, which the
  * customer area takes from the session; method security checks it is the logged-in customer's,
  * and an order of another client is treated as not found.
  */
@@ -48,7 +55,51 @@ public class ClientOrders {
     private final CustomerOrderingSettings settings;
     private final ClientRepository clients;
     private final ClientAccount account;
+    private final MenuOfferingRepository offerings;
     private final Clock clock;
+
+    /** An order that passed every rule, not recorded yet. */
+    private record Checked(List<OrderItem> items, BigDecimal total, BigDecimal balance) {
+    }
+
+    /** The days, from today on, with at least one offering still taking customer orders. */
+    @Transactional(readOnly = true)
+    public List<LocalDate> orderableDays(UUID clientId) {
+        CustomerOrderingPolicy policy = settings.current();
+        LocalDateTime now = LocalDateTime.now(clock);
+        return offerings.findOrderableFrom(now.toLocalDate()).stream()
+                .filter(offering -> now.isBefore(closesAt(offering, policy)))
+                .map(MenuOffering::getDate)
+                .distinct()
+                .toList();
+    }
+
+    /**
+     * The menu of a day as the customer sees it: each offering with its sizes, prices, what is
+     * left and whether it still takes orders. Uses the same window as {@link #place}, so the
+     * screen never offers what placing would refuse.
+     */
+    @Transactional(readOnly = true)
+    public CustomerMenu menuFor(UUID clientId, LocalDate date) {
+        CustomerOrderingPolicy policy = settings.current();
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<CustomerMenu.Offering> found = placer.availabilityOn(date).stream()
+                .map(availability -> menuOffering(availability, policy, now))
+                .toList();
+        return new CustomerMenu(date, found);
+    }
+
+    /**
+     * Checks the order against every rule of {@link #place} and returns it for the customer to
+     * review, recording nothing. Not read-only: the checks take the same row locks as placing,
+     * which PostgreSQL refuses in a read-only transaction; they are released when it ends.
+     */
+    @Transactional
+    public OrderPreview preview(UUID clientId, LocalDate deliveryDate, List<OrderLine> lines) {
+        Checked checked = check(clientId, deliveryDate, lines);
+        return new OrderPreview(deliveryDate, checked.items(), checked.total(),
+                checked.balance().add(checked.total()), deadlinePolicy.deadlineFor(deliveryDate));
+    }
 
     /**
      * Places an order for the customer, always noted on the account: without online payments, the
@@ -56,9 +107,21 @@ public class ClientOrders {
      * (its own window, and never past the customer deadline of its day), and the balance after the
      * order may not exceed the debt limit. The client row is locked first, so two orders of the
      * same customer cannot both pass the limit; the offerings are locked after it.
+     *
+     * @param reviewedTotal the total the customer saw when reviewing; if prices changed since, the
+     *                      order is refused, so nobody is charged an amount they did not see
      */
     @Transactional
-    public Order place(UUID clientId, LocalDate deliveryDate, List<OrderLine> lines) {
+    public Order place(UUID clientId, LocalDate deliveryDate, List<OrderLine> lines, BigDecimal reviewedTotal) {
+        Objects.requireNonNull(reviewedTotal, "reviewedTotal is required");
+        Checked checked = check(clientId, deliveryDate, lines);
+        if (checked.total().compareTo(reviewedTotal) != 0) {
+            throw new OrderRuleException(OrderRule.PRICE_CHANGED);
+        }
+        return placer.record(clientId, deliveryDate, checked.items(), Settlement.payLater(), OrderActor.CLIENT);
+    }
+
+    private Checked check(UUID clientId, LocalDate deliveryDate, List<OrderLine> lines) {
         Client client = clients.lockById(clientId).orElseThrow(() -> new ClientNotFoundException(clientId));
         if (!client.isActive()) {
             throw new OrderRuleException(OrderRule.CLIENT_INACTIVE);
@@ -69,7 +132,7 @@ public class ClientOrders {
         List<OrderItem> items = placer.lockAndBuild(deliveryDate, lines);
         items.stream()
                 .map(OrderItem::getOffering)
-                .filter(offering -> !policy.isOpen(offering, now) || !deadlinePolicy.isOpen(offering.getDate(), now))
+                .filter(offering -> !now.isBefore(closesAt(offering, policy)))
                 .findFirst()
                 .ifPresent(closed -> {
                     throw new OrderRuleException(OrderRule.ORDERING_CLOSED, closed.getDish().getName());
@@ -77,11 +140,46 @@ public class ClientOrders {
         placer.checkStock(items);
 
         BigDecimal balance = account.balance(clientId);
-        if (policy.exceedsDebtLimit(balance, Order.totalOf(items))) {
+        BigDecimal total = Order.totalOf(items);
+        if (policy.exceedsDebtLimit(balance, total)) {
             throw new OrderRuleException(OrderRule.DEBT_LIMIT_EXCEEDED, "limite de %s, saldo atual de %s"
                     .formatted(brl(policy.debtLimit()), brl(balance)));
         }
-        return placer.record(clientId, deliveryDate, items, Settlement.payLater(), OrderActor.CLIENT);
+        return new Checked(items, total, balance);
+    }
+
+    /**
+     * When an offering stops taking customer orders: its own window (ADR-0013), but never past the
+     * customer deadline of its day (ADR-0012). Exclusive, like every deadline here. The screen and
+     * the checks both use this, so they cannot disagree.
+     */
+    private LocalDateTime closesAt(MenuOffering offering, CustomerOrderingPolicy policy) {
+        LocalDateTime own = policy.closesAt(offering);
+        LocalDateTime deadline = deadlinePolicy.deadlineFor(offering.getDate());
+        return own.isBefore(deadline) ? own : deadline;
+    }
+
+    private CustomerMenu.Offering menuOffering(OfferingAvailability availability, CustomerOrderingPolicy policy,
+                                               LocalDateTime now) {
+        MenuOffering offering = availability.offering();
+        LocalDateTime closesAt = closesAt(offering, policy);
+        boolean open = now.isBefore(closesAt);
+        List<CustomerMenu.Choice> choices = new ArrayList<>();
+        for (MealSize size : MealSize.values()) {
+            Integer stock = offering.stockFor(size);
+            if (stock != null && stock == 0) {
+                continue;
+            }
+            BigDecimal price = offering.priceFor(size);
+            BigDecimal fullPrice = offering.getDish().priceFor(size);
+            choices.add(new CustomerMenu.Choice(size, price, price.compareTo(fullPrice) != 0 ? fullPrice : null,
+                    availability.remaining(size), closesAt, open));
+        }
+        Set<DishOption> options = offering.getDish().getOptions().isEmpty()
+                ? EnumSet.noneOf(DishOption.class)
+                : EnumSet.copyOf(offering.getDish().getOptions());
+        return new CustomerMenu.Offering(offering.getId(), offering.getDish().getName(),
+                offering.getDish().getDescription(), offering.getSaleMode(), options, List.copyOf(choices));
     }
 
     /** The customer's orders of the last {@value #HISTORY_DAYS} days and the coming ones, latest first. */
