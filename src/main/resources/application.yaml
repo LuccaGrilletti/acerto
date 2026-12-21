@@ -38,6 +38,14 @@ acerto:
     # Until this time of the delivery day a customer may cancel or confirm a pickup; after it,
     # orders without an answer go to the admin's queue (ADR-0012).
     customer-deadline: "23:30"
+    # Orders placed by customers themselves (ADR-0013). Provisional values, to move to an admin
+    # settings screen.
+    customer-ordering:
+      # Stock offerings take customer orders until this time of their day (not after customer-deadline).
+      # Pre-orders close at the deadline stored on each offering.
+      stock-cutoff: "20:00"
+      # Most a customer may owe after placing an order; credit counts in their favour.
+      debt-limit: 300.00
   menu:
     pre-order:
       # Pre-orders for a day close at closing-time, days-before days earlier (business-local time).
