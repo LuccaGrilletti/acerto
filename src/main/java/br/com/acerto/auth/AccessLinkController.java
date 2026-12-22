@@ -76,7 +76,7 @@ class AccessLinkController {
             }
         }
         try {
-            Credentials.checkPassword(form.getPassword());
+            Credentials.checkPassword(form.getPassword(), details.currentEmail().orElse(form.getEmail()));
         } catch (WeakPasswordException e) {
             result.rejectValue("password", "weak", e.getMessage());
         }

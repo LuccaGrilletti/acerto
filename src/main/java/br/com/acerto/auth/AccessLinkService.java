@@ -99,10 +99,10 @@ public class AccessLinkService {
         Client client = clients.findById(link.getClientId())
                 .filter(Client::isActive)
                 .orElseThrow(InvalidAccessLinkException::new);
-        Credentials.checkPassword(rawPassword);
+        Optional<UserAccount> existing = users.findByClientId(client.getId());
+        Credentials.checkPassword(rawPassword, existing.map(UserAccount::getEmail).orElse(email));
         String passwordHash = passwordEncoder.encode(rawPassword);
 
-        Optional<UserAccount> existing = users.findByClientId(client.getId());
         if (existing.isPresent()) {
             existing.get().changePassword(passwordHash);
             sessions.expireAll(existing.get().getId());

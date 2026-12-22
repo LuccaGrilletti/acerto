@@ -112,6 +112,17 @@ class AccessLinkControllerTest {
     }
 
     @Test
+    @DisplayName("On a reset the password is checked against the current login")
+    void resetRefusesPasswordFromLogin() throws Exception {
+        when(service.inspect(TOKEN)).thenReturn(Optional.of(RESET));
+
+        mvc.perform(post("/access/{token}", TOKEN).with(csrf())
+                        .param("password", "jane123456").param("passwordConfirmation", "jane123456"))
+                .andExpect(model().attributeHasFieldErrorCode("form", "password", "weak"));
+        verify(service, never()).redeem(anyString(), any(), anyString());
+    }
+
+    @Test
     @DisplayName("On a reset the e-mail is not required")
     void resetNeedsNoEmail() throws Exception {
         when(service.inspect(TOKEN)).thenReturn(Optional.of(RESET));
