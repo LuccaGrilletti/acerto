@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # The application image. Base images are pinned by digest, so a moved tag cannot change what is
-# built; Dependabot keeps the digests up to date. Tests do not run here: CI runs them before.
+# built on; Dependabot keeps the digests up to date. Tests do not run here: CI runs them before.
 
 FROM eclipse-temurin:25-jdk-noble@sha256:4b8048a40721206a8880e8cd3a6a699fb3d94be4afb5c8ff587bbd8b303149a1 AS build
 # unzip, or the Maven wrapper fetches the .tar.gz, which fails the checksum it has for the .zip.
@@ -16,6 +16,9 @@ RUN --mount=type=cache,target=/root/.m2 \
 RUN cp target/acerto-*.jar acerto.jar && java -Djarmode=tools -jar acerto.jar extract --layers --destination /extracted
 
 FROM eclipse-temurin:25-jre-noble@sha256:e1f573688f5faf6da5726c0edc3a52bfd8b160f512532ba3aa5a37a79d5c9ffb
+# Security fixes released after the base image was built. The base stays pinned, but these packages
+# come from Ubuntu at build time: without them the image scan fails until temurin rebuilds.
+RUN apt-get update && apt-get upgrade --yes --no-install-recommends && rm -rf /var/lib/apt/lists/*
 # Runs as a user of its own, never as root.
 RUN groupadd --system acerto && useradd --system --gid acerto --no-create-home --shell /usr/sbin/nologin acerto
 WORKDIR /app
