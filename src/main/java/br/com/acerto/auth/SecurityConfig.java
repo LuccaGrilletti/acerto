@@ -1,16 +1,26 @@
 package br.com.acerto.auth;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+
+import java.time.Clock;
+import java.util.Map;
 
 /**
  * Session-based form login (ADR-0003) with the roles and rules of ADR-0010. URL groups are the
@@ -19,6 +29,7 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
  */
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
+@EnableConfigurationProperties(LoginThrottle.Properties.class)
 public class SecurityConfig {
 
     /**
@@ -30,8 +41,11 @@ public class SecurityConfig {
                     + "object-src 'none'";
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, SessionRegistry sessionRegistry) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SessionRegistry sessionRegistry,
+                                            UserDetailsService users, PasswordEncoder passwordEncoder,
+                                            LoginThrottle loginThrottle) throws Exception {
         http
+                .authenticationManager(throttledLogin(users, passwordEncoder, loginThrottle))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login", "/error", "/access/**").permitAll()
                         // Stylesheets and scripts hold no data and style the login page too.
@@ -43,6 +57,7 @@ public class SecurityConfig {
                         .loginPage("/login")
                         .usernameParameter("email")
                         .defaultSuccessUrl("/")
+                        .failureHandler(loginFailureHandler())
                         .permitAll())
                 .logout(logout -> logout
                         .logoutSuccessUrl("/login?logout"))
@@ -56,6 +71,31 @@ public class SecurityConfig {
                         // Access links carry a secret in the path: never leak it in a Referer header.
                         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER)));
         return http.build();
+    }
+
+    /**
+     * The only way to log in. Set on the chain as a manager without a parent: added as one more
+     * provider, a refusal would fall through to the default provider, which has no limits.
+     */
+    private static AuthenticationManager throttledLogin(UserDetailsService users, PasswordEncoder passwordEncoder,
+                                                        LoginThrottle loginThrottle) {
+        DaoAuthenticationProvider passwords = new DaoAuthenticationProvider(users);
+        passwords.setPasswordEncoder(passwordEncoder);
+        return new ProviderManager(new ThrottledAuthenticationProvider(passwords, loginThrottle));
+    }
+
+    /** One message for every failure (ADR-0010), except for too many attempts, which says to wait. */
+    private static AuthenticationFailureHandler loginFailureHandler() {
+        var handler = new ExceptionMappingAuthenticationFailureHandler();
+        handler.setDefaultFailureUrl("/login?error");
+        handler.setExceptionMappings(Map.of(TooManyLoginAttemptsException.class.getName(), "/login?throttled"));
+        return handler;
+    }
+
+    /** Measures elapsed time only, so it does not depend on the business clock and its time zone. */
+    @Bean
+    LoginThrottle loginThrottle(LoginThrottle.Properties properties) {
+        return new LoginThrottle(properties, Clock.systemUTC());
     }
 
     @Bean

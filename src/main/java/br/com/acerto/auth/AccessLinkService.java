@@ -37,6 +37,7 @@ public class AccessLinkService {
     private final ClientRepository clients;
     private final PasswordEncoder passwordEncoder;
     private final UserSessions sessions;
+    private final LoginThrottle loginThrottle;
     private final Properties properties;
     private final Clock clock;
 
@@ -87,7 +88,7 @@ public class AccessLinkService {
     /**
      * Uses the link: creates the client's user with {@code email} and the password, or, when the
      * client already has a user, only sets the new password ({@code email} is ignored) and ends
-     * that user's other sessions.
+     * that user's other sessions. A reset also lifts the login limits of that e-mail (ADR-0015).
      */
     @Transactional
     public void redeem(String token, String email, String rawPassword) {
@@ -98,13 +99,14 @@ public class AccessLinkService {
         Client client = clients.findById(link.getClientId())
                 .filter(Client::isActive)
                 .orElseThrow(InvalidAccessLinkException::new);
-        Credentials.checkPassword(rawPassword);
+        Optional<UserAccount> existing = users.findByClientId(client.getId());
+        Credentials.checkPassword(rawPassword, existing.map(UserAccount::getEmail).orElse(email));
         String passwordHash = passwordEncoder.encode(rawPassword);
 
-        Optional<UserAccount> existing = users.findByClientId(client.getId());
         if (existing.isPresent()) {
             existing.get().changePassword(passwordHash);
             sessions.expireAll(existing.get().getId());
+            loginThrottle.forgetEmail(existing.get().getEmail());
         } else {
             createUser(client.getId(), email, passwordHash);
         }

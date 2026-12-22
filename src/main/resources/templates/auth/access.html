@@ -19,8 +19,8 @@
             </label>
             <p th:if="${#fields.hasErrors('email')}" role="alert" th:errors="*{email}"></p>
 
-            <label>Senha (pelo menos 8 caracteres)
-                <input type="password" th:field="*{password}" autocomplete="new-password" required minlength="8">
+            <label>Senha (pelo menos 10 caracteres)
+                <input type="password" th:field="*{password}" autocomplete="new-password" required minlength="10">
             </label>
             <p th:if="${#fields.hasErrors('password')}" role="alert" th:errors="*{password}"></p>
 

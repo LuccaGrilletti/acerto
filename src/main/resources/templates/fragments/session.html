@@ -4,6 +4,7 @@
     <!-- Logout is a POST with the CSRF token, so another site cannot log the user out. -->
     <form th:fragment="logout" th:action="@{/logout}" method="post">
         <span sec:authentication="name">usuario@exemplo.com</span>
+        <a th:href="@{/password}">Trocar senha</a>
         <button type="submit">Sair</button>
     </form>
 </body>

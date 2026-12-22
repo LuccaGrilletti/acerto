@@ -1,5 +1,10 @@
 # Production: HTTPS is mandatory (ADR-0003), so the session cookie only travels over it.
 server:
+  # The app runs behind a reverse proxy that ends TLS. "native" (Tomcat) believes X-Forwarded-For and
+  # X-Forwarded-Proto only from proxies on private addresses and takes the last address they did not
+  # add, so a visitor cannot forge theirs. Login limits depend on it (ADR-0015). "framework" would
+  # believe anyone. The app's own port must never be reachable from the internet.
+  forward-headers-strategy: native
   servlet:
     session:
       cookie:

@@ -48,7 +48,7 @@ class AdminBootstrap implements ApplicationRunner {
             log.warn("No admin exists. Set ACERTO_ADMIN_EMAIL and ACERTO_ADMIN_PASSWORD to create the first one.");
             return;
         }
-        Credentials.checkPassword(properties.password());
+        Credentials.checkPassword(properties.password(), properties.email());
         UserAccount admin = users.save(UserAccount.admin(properties.email(), passwordEncoder.encode(properties.password())));
         log.info("Created the first admin, {}", admin.getEmail());
     }

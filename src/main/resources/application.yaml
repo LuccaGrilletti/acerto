@@ -32,6 +32,20 @@ acerto:
   access-link:
     # How long a link sent to a client to create a login or set a new password keeps working.
     validity: 48h
+  # Failed logins allowed before further attempts are refused until the window ends (ADR-0015).
+  login-throttle:
+    # One account from one network (an IPv4 address or an IPv6 /64): ordinary guessing.
+    per-email-and-network:
+      max-failures: 5
+      window: 15m
+    # One network over all accounts. Not lower: phones on the same carrier share addresses.
+    per-network:
+      max-failures: 50
+      window: 15m
+    # One account over all networks. Reaching it locks the owner out too, so it is the last resort.
+    per-email:
+      max-failures: 50
+      window: 1h
   # Business time zone: "today" and "now" (deadlines, payment dates) are computed here.
   time-zone: America/Sao_Paulo
   order:
