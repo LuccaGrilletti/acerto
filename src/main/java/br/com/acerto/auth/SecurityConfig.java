@@ -50,6 +50,9 @@ public class SecurityConfig {
                         .requestMatchers("/login", "/error", "/access/**").permitAll()
                         // Stylesheets and scripts hold no data and style the login page too.
                         .requestMatchers("/css/**", "/js/**").permitAll()
+                        // The container's health check. The answer is the status alone (application.yaml).
+                        .requestMatchers("/actuator/health", "/actuator/health/liveness",
+                                "/actuator/health/readiness").permitAll()
                         .requestMatchers("/admin/**").hasRole(Role.ADMIN.name())
                         .requestMatchers("/client/**").hasRole(Role.CLIENT.name())
                         .anyRequest().authenticated())
