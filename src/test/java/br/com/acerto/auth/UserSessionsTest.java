@@ -36,6 +36,19 @@ class UserSessionsTest {
     }
 
     @Test
+    @DisplayName("Can spare the session the user is in")
+    void sparesCurrentSession() {
+        UUID jane = UUID.randomUUID();
+        registry.registerNewSession("jane-phone", user(jane));
+        registry.registerNewSession("jane-laptop", user(jane));
+
+        sessions.expireOthers(jane, "jane-phone");
+
+        assertFalse(registry.getSessionInformation("jane-phone").isExpired());
+        assertTrue(registry.getSessionInformation("jane-laptop").isExpired());
+    }
+
+    @Test
     @DisplayName("Finds the sessions by user id even when the principal was rebuilt")
     void matchesByUserId() {
         UUID jane = UUID.randomUUID();

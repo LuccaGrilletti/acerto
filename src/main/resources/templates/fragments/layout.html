@@ -40,7 +40,8 @@
     </header>
 
     <footer th:fragment="client-footer">
-        <small>Você entrou como <span sec:authentication="name">usuario@exemplo.com</span></small>
+        <small>Você entrou como <span sec:authentication="name">usuario@exemplo.com</span>.
+            <a th:href="@{/password}">Trocar senha</a></small>
     </footer>
 
     <!-- Feedback after an action: flash attributes "message" (done) and "error" (refused). -->
