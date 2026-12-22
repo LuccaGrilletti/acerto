@@ -1,0 +1,7 @@
+# Only what the build needs goes to Docker: no build output, history, notes or IDE files.
+*
+!.mvn/
+!mvnw
+!pom.xml
+!src/main/
+.mvn/wrapper/maven-wrapper.jar

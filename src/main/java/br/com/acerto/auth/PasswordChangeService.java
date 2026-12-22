@@ -19,6 +19,7 @@ public class PasswordChangeService {
     private final PasswordEncoder passwordEncoder;
     private final LoginThrottle loginThrottle;
     private final UserSessions sessions;
+    private final SecurityAuditLog auditLog;
 
     /** Where a change is asked from: the address, for the limits, and the session, which stays open. */
     public record Origin(String address, String sessionId) {
@@ -49,5 +50,6 @@ public class PasswordChangeService {
         }
         account.changePassword(passwordEncoder.encode(newPassword));
         sessions.expireOthers(account.getId(), origin.sessionId());
+        auditLog.passwordChanged(account.getId(), origin.address());
     }
 }

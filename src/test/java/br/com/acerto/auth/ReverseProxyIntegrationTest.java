@@ -23,9 +23,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The prod profile behind a reverse proxy, on a real Tomcat, since MockMvc skips the part that reads
  * the forwarded headers. The test plays the proxy: it connects from the loopback address, which is
- * trusted, and appends the visitor's address to X-Forwarded-For as a proxy does.
+ * trusted, and appends the visitor's address to X-Forwarded-For as a proxy does. The database
+ * settings prod requires are given only to pass its startup check: Testcontainers' connection wins.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "ACERTO_DB_URL=jdbc:postgresql://unused/acerto", "ACERTO_DB_USERNAME=unused", "ACERTO_DB_PASSWORD=unused"})
 @ActiveProfiles("prod")
 @Import(TestcontainersConfiguration.class)
 class ReverseProxyIntegrationTest {

@@ -38,6 +38,7 @@ public class AccessLinkService {
     private final PasswordEncoder passwordEncoder;
     private final UserSessions sessions;
     private final LoginThrottle loginThrottle;
+    private final SecurityAuditLog auditLog;
     private final Properties properties;
     private final Clock clock;
 
@@ -70,6 +71,7 @@ public class AccessLinkService {
         links.findUnclosedByClientId(clientId).forEach(link -> link.revoke(now));
         String token = AccessTokens.generate();
         AccessLink link = links.save(AccessLink.issue(clientId, AccessTokens.hash(token), now, properties.validity()));
+        auditLog.accessLinkIssued(clientId);
         return new IssuedLink(token, link.getExpiresAt(), users.findByClientId(clientId).isPresent());
     }
 
@@ -111,6 +113,7 @@ public class AccessLinkService {
             createUser(client.getId(), email, passwordHash);
         }
         link.use(now);
+        auditLog.accessLinkUsed(client.getId(), existing.isPresent());
     }
 
     private void createUser(UUID clientId, String email, String passwordHash) {

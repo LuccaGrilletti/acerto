@@ -1,0 +1,11 @@
+# HTTPS for the domain, with certificates from Let's Encrypt, renewed by Caddy. Plain HTTP
+# redirects to HTTPS. Caddy passes the original Host and sets X-Forwarded-For and
+# X-Forwarded-Proto, which the prod profile reads.
+{$ACERTO_DOMAIN} {
+	encode zstd gzip
+
+	# The health check is for the container runtime, inside the host: not served outside.
+	respond /actuator/* 404
+
+	reverse_proxy app:8080
+}

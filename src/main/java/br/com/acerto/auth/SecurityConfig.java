@@ -1,10 +1,15 @@
 package br.com.acerto.auth;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationEventPublisher;
+import org.springframework.security.authentication.DefaultAuthenticationEventPublisher;
 import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.event.AuthenticationFailureLockedEvent;
+import org.springframework.security.authentication.event.AuthenticationFailureServiceExceptionEvent;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -43,13 +48,17 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, SessionRegistry sessionRegistry,
                                             UserDetailsService users, PasswordEncoder passwordEncoder,
-                                            LoginThrottle loginThrottle) throws Exception {
+                                            LoginThrottle loginThrottle, ApplicationEventPublisher events)
+            throws Exception {
         http
-                .authenticationManager(throttledLogin(users, passwordEncoder, loginThrottle))
+                .authenticationManager(throttledLogin(users, passwordEncoder, loginThrottle, events))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login", "/error", "/access/**").permitAll()
                         // Stylesheets and scripts hold no data and style the login page too.
                         .requestMatchers("/css/**", "/js/**").permitAll()
+                        // The container's health check. The answer is the status alone (application.yaml).
+                        .requestMatchers("/actuator/health", "/actuator/health/liveness",
+                                "/actuator/health/readiness").permitAll()
                         .requestMatchers("/admin/**").hasRole(Role.ADMIN.name())
                         .requestMatchers("/client/**").hasRole(Role.CLIENT.name())
                         .anyRequest().authenticated())
@@ -78,10 +87,25 @@ public class SecurityConfig {
      * provider, a refusal would fall through to the default provider, which has no limits.
      */
     private static AuthenticationManager throttledLogin(UserDetailsService users, PasswordEncoder passwordEncoder,
-                                                        LoginThrottle loginThrottle) {
+                                                        LoginThrottle loginThrottle, ApplicationEventPublisher events) {
         DaoAuthenticationProvider passwords = new DaoAuthenticationProvider(users);
         passwords.setPasswordEncoder(passwordEncoder);
-        return new ProviderManager(new ThrottledAuthenticationProvider(passwords, loginThrottle));
+        ProviderManager manager = new ProviderManager(new ThrottledAuthenticationProvider(passwords, loginThrottle));
+        manager.setAuthenticationEventPublisher(loginEvents(events));
+        return manager;
+    }
+
+    /**
+     * Publishes every login and failure, for {@link SecurityAuditLog}. A manager built here publishes
+     * nothing by default, and the default publisher skips failures it has no mapping for: a refusal by
+     * the limits counts as a locked account, and any other unknown failure as a service failure.
+     */
+    private static AuthenticationEventPublisher loginEvents(ApplicationEventPublisher events) {
+        var publisher = new DefaultAuthenticationEventPublisher(events);
+        publisher.setAdditionalExceptionMappings(
+                Map.of(TooManyLoginAttemptsException.class, AuthenticationFailureLockedEvent.class));
+        publisher.setDefaultAuthenticationFailureEvent(AuthenticationFailureServiceExceptionEvent.class);
+        return publisher;
     }
 
     /** One message for every failure (ADR-0010), except for too many attempts, which says to wait. */

@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
 
-# Read-only token: the build needs to check out code and nothing else.
+# Read-only token by default; a job that needs more asks for it alone.
 permissions:
   contents: read
 
@@ -35,3 +35,63 @@ jobs:
       # Integration tests start PostgreSQL with Testcontainers, using the runner's Docker.
       - name: Build and run the tests
         run: ./mvnw --batch-mode --no-transfer-progress verify
+
+      - name: Keep the coverage report and the SBOM
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            target/site/jacoco/
+            target/classes/META-INF/sbom/application.cdx.json
+          retention-days: 14
+
+  image:
+    name: Build and scan the image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # To publish the scan to the Security tab.
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Built only, never pushed: there is no registry to publish to before the deploy exists.
+      - name: Build the image
+        run: docker build --tag acerto:ci .
+
+      # Fails on a high or critical vulnerability that has a fix, in the base image or the jar.
+      - name: Scan the image
+        id: scan
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: acerto:ci
+          grype-version: v0.124.0
+          severity-cutoff: high
+          only-fixed: true
+
+      # Forks get a read-only token and cannot publish it; the step above has already judged.
+      - name: Publish the scan
+        if: ${{ !cancelled() && steps.scan.outputs.sarif != '' && !github.event.pull_request.head.repo.fork }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ steps.scan.outputs.sarif }}
+          category: image
+
+  workflows:
+    name: Audit the workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Injection, excessive permissions, unpinned actions and the like. Findings fail the job.
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          advanced-security: false

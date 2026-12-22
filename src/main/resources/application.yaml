@@ -23,6 +23,21 @@ server:
         http-only: true
         same-site: lax
 
+management:
+  endpoints:
+    web:
+      exposure:
+        # Only health, for the container's health check; nothing else of the actuator is served.
+        include: health
+  endpoint:
+    health:
+      # Public, so it says UP or DOWN and nothing about the database or the disk.
+      show-details: never
+      show-components: never
+      # /actuator/health/liveness and /readiness, the checks a container runtime expects.
+      probes:
+        enabled: true
+
 acerto:
   # First admin, created at startup only while no admin exists (ADR-0010). Set them through the
   # environment (ACERTO_ADMIN_EMAIL, ACERTO_ADMIN_PASSWORD), never in this file.
