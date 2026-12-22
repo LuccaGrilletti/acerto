@@ -1,10 +1,14 @@
 # Version updates. Security updates are enabled in the repository settings and do not need this file.
+# Each ecosystem waits 7 days after a release before proposing it: compromised releases are usually
+# found and pulled within days. Security updates do not wait.
 version: 2
 updates:
   - package-ecosystem: maven
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     # Spring Boot's parent manages most versions, so its updates come grouped in one pull request.
     groups:
       spring-boot:
@@ -16,18 +20,24 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
 
   # Base images of the Dockerfile, pinned by digest.
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
 
   # Development compose at the root, production compose in deploy/.
   - package-ecosystem: docker-compose
     directories: ["/", "/deploy"]
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     ignore:
       # A major PostgreSQL upgrade needs a dump and restore, and the Testcontainers image in
       # TestcontainersConfiguration must move with it: done by hand, never by a bot.
