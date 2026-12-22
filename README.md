@@ -4,7 +4,7 @@ A small web app to manage orders and payments for a family home-cooked meal ("ma
 
 Customers pick up meals throughout the month and settle everything at once, so the balance owed per customer has to be tracked reliably. Today this is done with notes and WhatsApp messages. Acerto replaces that with a proper record of orders, payments and outstanding balances.
 
-> **Status:** in development. The admin and customer areas work end to end, including customers placing their own orders; login throttling, deployment and online payments come before real use.
+> **Status:** in development. The admin and customer areas work end to end, including customers placing their own orders; deployment and online payments come before real use.
 
 ## Goals
 
@@ -42,6 +42,7 @@ Design decisions:
 - **Customers place their own orders**, always noted on the account until payments are online. Stock offerings take orders until a cutoff of their day (20:00 for now), pre-orders until their deadline, and never past the customer deadline; the balance after an order may not exceed a debt limit (R$ 300 for now) ([ADR-0013](docs/adr/0013-customer-orders-window-and-debt-limit.md)).
 - **Customers see their own account and orders.** Their statement is a projection with labels and amounts, never the reasons the admin wrote. They confirm a pickup ("Retirei") or cancel until 23:30 of the delivery day; orders left without an answer go to the admin's queue, and silence never cancels an order ([ADR-0012](docs/adr/0012-customer-area-pickups-and-deadline.md)).
 - **Logins are users separate from clients.** The admin sends a client a single-use, expiring link over WhatsApp, and the client chooses their login e-mail and password there; the same kind of link resets a forgotten password. Only the link's hash is stored. Deactivating a client blocks the login and ends open sessions ([ADR-0010](docs/adr/0010-user-accounts-and-access-links.md)).
+- **Failed logins are limited** per e-mail and network, per network and per e-mail, so guessing is slow but a stranger cannot easily lock someone out. New passwords need 10 characters and cannot be common ones; any user can change their own ([ADR-0015](docs/adr/0015-login-limits-and-password-rules.md)).
 
 ## Architecture
 
@@ -73,6 +74,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 | [0012](docs/adr/0012-customer-area-pickups-and-deadline.md) | Customer area: statement labels, pickup confirmation and the 23:30 deadline |
 | [0013](docs/adr/0013-customer-orders-window-and-debt-limit.md) | Customer orders: ordering window, debt limit and the ordering screen |
 | [0014](docs/adr/0014-mobile-first-layout-with-pico.md) | Mobile-first layout with Pico CSS, served from this origin |
+| [0015](docs/adr/0015-login-limits-and-password-rules.md) | Login limits, password rules and password change |
 
 ## Current state
 
@@ -93,9 +95,9 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Customers placing their own orders: ordering window per sale mode, debt limit, always noted on the account (service, with unit and integration tests)
 - [x] Customer ordering screen: pick a day, choose meals, review the total and confirm; refused if prices changed since the review (with unit, integration and WebMvc tests)
 - [x] Mobile-first layout for the customer area and login (Pico.css, checked at phone width in light and dark mode)
+- [x] Login limits per e-mail and network, refusal of common passwords and password change (with unit, integration and WebMvc tests)
 - [ ] Same layout for the admin screens
 - [ ] Push reminders before the deadline (Web Push)
-- [ ] Login attempt throttling
 - [ ] PIX payments via API (QR code and webhook, with signature verification and idempotency)
 - [ ] Deployment (planned: AWS Lightsail with Docker Compose, daily `pg_dump` backups to S3)
 - [ ] Event sourcing experiment with Axon Framework (separate branch)
@@ -124,9 +126,9 @@ export ACERTO_ADMIN_PASSWORD='choose a long password'
 
 In PowerShell: `$env:ACERTO_ADMIN_EMAIL = "admin@example.com"` and `$env:ACERTO_ADMIN_PASSWORD = "..."`. Then log in at `/login`. Admin screens: `/admin/clients`, `/admin/dishes`, `/admin/menus`, `/admin/orders` and `/admin/accounts`. To give a client access, use "Gerar link de acesso" on the client list and send the link; customers land on `/client`, place orders at `/client/order` and see their statement and orders. Orders left without an answer after the deadline are listed at `/admin/orders/unsettled`.
 
-In production, run with the `prod` profile, which marks the session cookie `Secure` (HTTPS is mandatory). Access links are built from the request's host, so behind a reverse proxy the forwarded headers must be honored.
+In production, run with the `prod` profile, which marks the session cookie `Secure` (HTTPS is mandatory). Access links are built from the request's host, so the proxy must pass on the original `Host`. The profile also reads the visitor's address and protocol from `X-Forwarded-For` and `X-Forwarded-Proto`, trusting only proxies on private addresses: the proxy must set both, and the application's own port must not be reachable from the internet, because login limits depend on the address.
 
-The business time zone (`acerto.time-zone`), the pre-order deadline (`acerto.menu.pre-order`: `days-before`, `closing-time`), how long access links last (`acerto.access-link.validity`), the customer's deadline to cancel or confirm a pickup (`acerto.order.customer-deadline`) and the rules for customer orders (`acerto.order.customer-ordering`: `stock-cutoff`, `debt-limit`) are configured in `application.yaml`.
+The business time zone (`acerto.time-zone`), the pre-order deadline (`acerto.menu.pre-order`: `days-before`, `closing-time`), how long access links last (`acerto.access-link.validity`), the login limits (`acerto.login-throttle`), the customer's deadline to cancel or confirm a pickup (`acerto.order.customer-deadline`) and the rules for customer orders (`acerto.order.customer-ordering`: `stock-cutoff`, `debt-limit`) are configured in `application.yaml`.
 
 ## Data and privacy
 

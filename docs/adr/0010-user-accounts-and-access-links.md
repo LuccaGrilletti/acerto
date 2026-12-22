@@ -1,7 +1,7 @@
 # 10. User accounts, e-mail login and single-use access links
 
 - Date: 2026-12-19
-- Status: Accepted
+- Status: Accepted. Password rules replaced by [ADR-0015](0015-login-limits-and-password-rules.md)
 
 ## Context
 
