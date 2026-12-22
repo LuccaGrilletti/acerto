@@ -1,0 +1,78 @@
+# Production: the application, its database and Caddy in front, on one host (README, Deployment).
+# Run from this folder: docker compose up -d --build. Settings come from a .env file next to this
+# one (see .env.example), never from the repository; a missing one stops compose before starting.
+#
+# Only Caddy is reachable from outside. The application trusts X-Forwarded-For only from private
+# addresses (ADR-0015), so its port must never be published.
+# Its own name, apart from the development compose at the root and its database volume.
+name: acerto-prod
+
+services:
+  db:
+    image: postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: acerto
+      POSTGRES_USER: acerto
+      POSTGRES_PASSWORD: ${ACERTO_DB_PASSWORD:?set ACERTO_DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username=acerto --dbname=acerto"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+
+  app:
+    build:
+      context: ..
+    restart: unless-stopped
+    environment:
+      ACERTO_DB_URL: jdbc:postgresql://db:5432/acerto
+      ACERTO_DB_USERNAME: acerto
+      ACERTO_DB_PASSWORD: ${ACERTO_DB_PASSWORD:?set ACERTO_DB_PASSWORD in .env}
+      # Only read while no admin exists; can be removed from .env once the first one is created.
+      ACERTO_ADMIN_EMAIL: ${ACERTO_ADMIN_EMAIL:-}
+      ACERTO_ADMIN_PASSWORD: ${ACERTO_ADMIN_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    # The application writes nothing but temporary files.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    environment:
+      ACERTO_DOMAIN: ${ACERTO_DOMAIN:?set ACERTO_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates: kept, so a restart does not ask Let's Encrypt for new ones.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

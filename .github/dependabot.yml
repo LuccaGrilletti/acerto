@@ -23,8 +23,9 @@ updates:
     schedule:
       interval: weekly
 
+  # Development compose at the root, production compose in deploy/.
   - package-ecosystem: docker-compose
-    directory: /
+    directories: ["/", "/deploy"]
     schedule:
       interval: weekly
     ignore:

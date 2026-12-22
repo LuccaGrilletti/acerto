@@ -130,6 +130,16 @@ In production, run with the `prod` profile, which marks the session cookie `Secu
 
 The business time zone (`acerto.time-zone`), the pre-order deadline (`acerto.menu.pre-order`: `days-before`, `closing-time`), how long access links last (`acerto.access-link.validity`), the login limits (`acerto.login-throttle`), the customer's deadline to cancel or confirm a pickup (`acerto.order.customer-deadline`) and the rules for customer orders (`acerto.order.customer-ordering`: `stock-cutoff`, `debt-limit`) are configured in `application.yaml`.
 
+## Deploying
+
+`deploy/compose.yaml` runs the application image (built from the `Dockerfile`), PostgreSQL and Caddy on one host. Caddy is the only service reachable from outside: it gets and renews the HTTPS certificate for the domain, redirects HTTP and does not serve `/actuator`. The application runs as a non-root user on a read-only filesystem. Copy `deploy/.env.example` to `deploy/.env`, fill it in, then, from `deploy/`:
+
+```bash
+docker compose up -d --build
+```
+
+Compose refuses to start while a setting is missing. Backups and a deploy pipeline are not there yet.
+
 ## Data and privacy
 
 Real customer data is never committed to this repository. Tests and examples use fictional data only.
