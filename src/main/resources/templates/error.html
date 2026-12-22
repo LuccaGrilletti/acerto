@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<!--
+  Every error page, in place of Spring's default one. It shows a message for the status and nothing
+  of the failure itself (exception, message, path): those stay in the server log.
+-->
+<head th:replace="~{fragments/layout :: head(~{::title})}">
+    <title>Erro</title>
+</head>
+<body>
+    <main th:switch="${status}">
+        <th:block th:case="404">
+            <h1>Página não encontrada</h1>
+            <p>O endereço não existe ou mudou.</p>
+        </th:block>
+        <th:block th:case="403">
+            <h1>Acesso negado</h1>
+            <p>Esta página não está disponível para a sua conta.</p>
+        </th:block>
+        <th:block th:case="*">
+            <h1>Algo deu errado</h1>
+            <p>Não foi possível concluir o pedido. Tente de novo em alguns minutos.</p>
+        </th:block>
+        <p><a th:href="@{/}">Voltar para o início</a></p>
+    </main>
+</body>
+</html>
