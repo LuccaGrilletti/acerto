@@ -79,6 +79,15 @@ class SecurityConfigTest {
     }
 
     @Test
+    @WithAnonymousUser
+    @DisplayName("The login page asks to wait after too many attempts")
+    void loginPageShowsThrottling() throws Exception {
+        mvc.perform(get("/login").param("throttled", ""))
+                .andExpect(content().string(containsString("Muitas tentativas")))
+                .andExpect(content().string(not(containsString("E-mail ou senha inválidos"))));
+    }
+
+    @Test
     @WithMockUser(roles = "ADMIN")
     @DisplayName("An admin reaches the admin area but not the customer area")
     void adminArea() throws Exception {

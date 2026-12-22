@@ -9,6 +9,8 @@
 
         <!-- One message for every failure, so the form does not reveal who has an account (ADR-0010). -->
         <p th:if="${param.error}" role="alert">E-mail ou senha inválidos.</p>
+        <!-- Depends only on what was typed, never on whether the account exists (ADR-0015). -->
+        <p th:if="${param.throttled}" role="alert">Muitas tentativas. Aguarde alguns minutos e tente novamente.</p>
         <p th:if="${param.logout}">Você saiu.</p>
         <p th:if="${param.expired}" role="alert">Sua sessão foi encerrada. Entre novamente.</p>
         <p th:if="${param.access}">Senha definida. Entre com seu e-mail e a nova senha.</p>
