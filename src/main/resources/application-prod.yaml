@@ -9,3 +9,10 @@ server:
     session:
       cookie:
         secure: true
+spring:
+  # No defaults: without these variables the app stops at startup instead of trying the
+  # development database of application.yaml.
+  datasource:
+    url: ${ACERTO_DB_URL}
+    username: ${ACERTO_DB_USERNAME}
+    password: ${ACERTO_DB_PASSWORD}
