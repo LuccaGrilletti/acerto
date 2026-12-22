@@ -86,7 +86,17 @@ class CredentialsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"acerto de contas", "jane doe e o gato", "1234567890 tijolos"})
+    @ValueSource(strings = {"Senha@2026", "Brasil#2026", "flamengo1981", "Família@2026", "São Paulo 10", "2026Corinthians!"})
+    @DisplayName("Rejects an obvious Brazilian word dressed up with digits and symbols, with or without accents")
+    void rejectsObviousWord(String password) {
+        WeakPasswordException e = assertThrows(WeakPasswordException.class,
+                () -> Credentials.checkPassword(password, EMAIL));
+
+        assertTrue(e.getMessage().contains("palavra óbvia"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"acerto de contas", "senha do portão", "brasil janela verde", "jane doe e o gato", "1234567890 tijolos"})
     @DisplayName("Compares the whole password: a longer one may contain a common one or the login")
     void acceptsPasswordContainingGuessableParts(String password) {
         assertDoesNotThrow(() -> Credentials.checkPassword(password, EMAIL));

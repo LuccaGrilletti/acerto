@@ -1,8 +1,8 @@
 package br.com.acerto.auth;
 
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.Locale;
-import java.util.Set;
 
 /**
  * Rules for logins and passwords (ADR-0010, ADR-0015), in one place so the entity, the forms and
@@ -15,9 +15,6 @@ public final class Credentials {
     public static final int PASSWORD_MIN_LENGTH = 10;
     /** BCrypt only reads the first 72 bytes; longer passwords are refused instead of truncated. */
     public static final int PASSWORD_MAX_BYTES = 72;
-
-    /** Words anyone attacking this application would try, with digits around them. */
-    private static final Set<String> SERVICE_WORDS = Set.of("acerto", "marmita", "marmitas");
 
     private Credentials() {
     }
@@ -54,24 +51,25 @@ public final class Credentials {
             throw new WeakPasswordException("Essa senha é muito comum e fácil de adivinhar. Escolha outra");
         }
         if (isGuessableFromContext(rawPassword, email)) {
-            throw new WeakPasswordException("A senha não pode ser só o seu e-mail ou o nome do Acerto com números");
+            throw new WeakPasswordException("A senha não pode ser só o seu e-mail ou uma palavra óbvia com números e símbolos");
         }
     }
 
-    /** Whether, digits and symbols aside, all that is left is the login or a word of the business. */
+    /** Whether, digits and symbols aside, all that is left is the login or an obvious word. */
     private static boolean isGuessableFromContext(String rawPassword, String email) {
         String letters = lettersOf(rawPassword);
         if (letters.isEmpty()) {
             return false;
         }
-        if (SERVICE_WORDS.contains(letters)) {
+        if (CommonPasswords.isCommonWord(letters)) {
             return true;
         }
         return email != null
                 && (letters.equals(lettersOf(email)) || letters.equals(lettersOf(email.split("@", 2)[0])));
     }
 
+    /** Lower case, without accents: decomposed, an accent is a mark of its own and not a letter. */
     private static String lettersOf(String text) {
-        return text.toLowerCase(Locale.ROOT).replaceAll("\\P{L}", "");
+        return Normalizer.normalize(text, Normalizer.Form.NFD).toLowerCase(Locale.ROOT).replaceAll("\\P{L}", "");
     }
 }

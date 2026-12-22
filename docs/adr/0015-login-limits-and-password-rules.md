@@ -45,8 +45,10 @@ receive an access link, had no way to change a password that leaked.
   the application's port must not be reachable from the internet.
 - **Passwords have at least 10 characters**, for admins and customers, and are
   refused when they are in a list of common passwords shipped with the
-  application, or are only the login or the name of the service with digits and
-  symbols. There are still no composition rules and no periodic change.
+  application, or are only the login or an obvious word with digits and symbols
+  (`Senha@2026`). The list of words is ours and short, because the list of
+  passwords is international: the name of the service, football clubs and other
+  words common in Brazil, compared without accents. There are still no composition rules and no periodic change.
   Passwords already stored keep working.
 - **Any logged-in user can change their password.** The current one is asked
   again and counts toward the same limits; the user's other sessions end.
