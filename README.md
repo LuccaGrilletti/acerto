@@ -142,6 +142,8 @@ docker compose up -d --build
 
 Compose refuses to start while a setting is missing. Backups and a deploy pipeline are not there yet.
 
+`deploy/smoke-test.sh` starts this stack on `localhost` with throwaway settings (never `deploy/.env`), checks it from outside (HTTPS redirect, security headers, `/actuator` hidden, the visitor's address in the log, JSON logs) and removes it. CI runs it on every pull request; it needs ports 80 and 443 free.
+
 ## Data and privacy
 
 Real customer data is never committed to this repository. Tests and examples use fictional data only.
