@@ -81,6 +81,10 @@ jobs:
           sarif_file: ${{ steps.scan.outputs.sarif }}
           category: image
 
+      # Starts the production stack (database, application, Caddy) and checks it from outside.
+      - name: Smoke test the production setup
+        run: deploy/smoke-test.sh
+
   workflows:
     name: Audit the workflows
     runs-on: ubuntu-latest

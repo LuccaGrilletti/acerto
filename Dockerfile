@@ -31,6 +31,6 @@ ENV SPRING_PROFILES_ACTIVE=prod
 EXPOSE 8080
 # Readiness, through bash alone: the image has no curl or wget, and starting a JVM for a check
 # would cost more than the check.
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=5s --retries=3 \
     CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "acerto.jar"]
