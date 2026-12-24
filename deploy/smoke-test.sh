@@ -4,7 +4,7 @@
 # tests inside the JVM cannot see, and removes everything again, volumes included.
 #
 # It never reads deploy/.env: the settings below are throwaway ones. Needs Docker with compose,
-# curl, Python 3 and free ports 80 and 443.
+# curl, Python 3 and ports 80 and 443 free on 127.0.0.1.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -26,15 +26,26 @@ jar="$(mktemp)"
 
 compose() {
     # An empty env file, so a real deploy/.env on this machine is never read.
-    docker compose --project-name "$project" --env-file "$empty_env" "$@"
+    docker compose --project-name "$project" --env-file "$empty_env" \
+        --file compose.yaml --file smoke-test.override.yaml "$@"
 }
 empty_env="$(mktemp)"
+
+# Who listens on the web ports. Linux only; sudo, where it needs no password, names the processes.
+web_ports() {
+    echo "--- who uses ports 80 and 443"
+    { sudo -n ss -anptu '( sport = :80 or sport = :443 )' \
+        || ss -anptu '( sport = :80 or sport = :443 )'; } 2>/dev/null || true
+}
 
 cleanup() {
     status=$?
     if [ "$status" -ne 0 ]; then
         echo "--- application log" >&2
         compose logs --no-color app >&2 || true
+        echo "--- Caddy log" >&2
+        compose logs --no-color caddy >&2 || true
+        web_ports >&2
     fi
     compose down --volumes --remove-orphans >/dev/null 2>&1 || true
     rm -f "$jar" "$empty_env"
@@ -68,9 +79,17 @@ grep -q 'Missing production settings: ACERTO_DB_URL, ACERTO_DB_USERNAME, ACERTO_
 all_json <<<"$output" || fail "the refusal is not logged as JSON"
 ok "refuses to start without the database settings, logging JSON"
 
-# 2. The whole stack becomes healthy: database, application (its own health check) and Caddy.
+# 2. The whole stack starts: database and application by their own health checks. Caddy has none, so
+# for it Compose waits only for the container to run, which is before it accepts connections and has
+# its certificate: ask until it answers over HTTPS. Any status will do; the checks below judge it.
+web_ports
 compose up --detach --wait --wait-timeout 240 >/dev/null || fail "the stack did not become healthy"
-ok "database, application and Caddy are up and healthy"
+deadline=$((SECONDS + 60))
+until curl --silent --insecure --max-time 5 --output /dev/null https://localhost/login; do
+    [ "$SECONDS" -lt "$deadline" ] || fail "Caddy did not answer over HTTPS within 60 seconds"
+    sleep 1
+done
+ok "database and application are healthy and Caddy answers"
 
 # 3. From outside, through Caddy.
 redirect="$(curl --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' http://localhost/login)"

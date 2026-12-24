@@ -1,0 +1,9 @@
+# Only for smoke-test.sh, on top of compose.yaml. Some GitHub runners have a process of their own on
+# 127.0.0.2:443, and publishing on every address, as production does, then fails with "address
+# already in use". It also keeps the throwaway stack out of reach of the network.
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+      - "127.0.0.1:443:443/udp"
