@@ -117,7 +117,7 @@ To run the tests, use `./mvnw test` (or `.\mvnw.cmd test`). Docker must be runni
 
 The compose file exposes Postgres on host port **5433** (to avoid clashing with a local Postgres on 5432). Flyway applies the migrations on startup.
 
-The first admin is created at startup from environment variables, only while no admin exists. Set them before the first run (the password needs at least 8 characters):
+The first admin is created at startup from environment variables, only while no admin exists. Set them before the first run (the password needs at least 10 characters and at most 72 bytes, and may not be a common password, the e-mail, or an obvious word dressed up with digits and symbols; see ADR-0015):
 
 ```bash
 export ACERTO_ADMIN_EMAIL=admin@example.com
