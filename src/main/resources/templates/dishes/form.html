@@ -1,45 +1,51 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
     <title th:text="${dishId} ? 'Editar prato' : 'Novo prato'">Prato</title>
 </head>
 <body>
-    <h1 th:text="${dishId} ? 'Editar prato' : 'Novo prato'">Prato</h1>
+    <header th:replace="~{fragments/layout :: admin-header('dishes')}"></header>
 
-    <form th:action="${dishId} ? @{/admin/dishes/{id}(id=${dishId})} : @{/admin/dishes}"
-          th:object="${form}" method="post">
-        <label>Nome
-            <input type="text" th:field="*{name}">
-        </label>
-        <p th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+    <main>
+        <h1 th:text="${dishId} ? 'Editar prato' : 'Novo prato'">Prato</h1>
 
-        <label>Descrição
-            <textarea th:field="*{description}"></textarea>
-        </label>
-        <p th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></p>
-
-        <label>Preço P (R$)
-            <input type="number" step="0.01" min="0.01" th:field="*{priceSmall}">
-        </label>
-        <p th:if="${#fields.hasErrors('priceSmall')}" th:errors="*{priceSmall}"></p>
-
-        <label>Preço G (R$)
-            <input type="number" step="0.01" min="0.01" th:field="*{priceLarge}">
-        </label>
-        <p th:if="${#fields.hasErrors('priceLarge')}" th:errors="*{priceLarge}"></p>
-        <p th:if="${#fields.hasErrors('largeNotCheaperThanSmall')}" th:errors="*{largeNotCheaperThanSmall}"></p>
-
-        <fieldset>
-            <legend>Modificadores permitidos (tamanho P/G vale para todos)</legend>
-            <label th:each="option : ${allOptions}">
-                <input type="checkbox" th:field="*{options}" th:value="${option}">
-                <span th:text="${option.label}">Opção</span>
+        <form th:action="${dishId} ? @{/admin/dishes/{id}(id=${dishId})} : @{/admin/dishes}"
+              th:object="${form}" method="post">
+            <label>Nome
+                <input type="text" th:field="*{name}">
             </label>
-        </fieldset>
+            <p th:if="${#fields.hasErrors('name')}" role="alert" th:errors="*{name}"></p>
 
-        <button type="submit">Salvar</button>
-        <a th:href="@{/admin/dishes}">Cancelar</a>
-    </form>
+            <label>Descrição
+                <textarea th:field="*{description}"></textarea>
+            </label>
+            <p th:if="${#fields.hasErrors('description')}" role="alert" th:errors="*{description}"></p>
+
+            <label>Preço P (R$)
+                <input type="number" step="0.01" min="0.01" inputmode="decimal" th:field="*{priceSmall}">
+            </label>
+            <p th:if="${#fields.hasErrors('priceSmall')}" role="alert" th:errors="*{priceSmall}"></p>
+
+            <label>Preço G (R$)
+                <input type="number" step="0.01" min="0.01" inputmode="decimal" th:field="*{priceLarge}">
+            </label>
+            <p th:if="${#fields.hasErrors('priceLarge')}" role="alert" th:errors="*{priceLarge}"></p>
+            <p th:if="${#fields.hasErrors('largeNotCheaperThanSmall')}" role="alert" th:errors="*{largeNotCheaperThanSmall}"></p>
+
+            <fieldset>
+                <legend>Modificadores permitidos (tamanho P/G vale para todos)</legend>
+                <label th:each="option : ${allOptions}">
+                    <input type="checkbox" th:field="*{options}" th:value="${option}">
+                    <span th:text="${option.label}">Opção</span>
+                </label>
+            </fieldset>
+
+            <button type="submit">Salvar</button>
+        </form>
+
+        <p><a th:href="@{/admin/dishes}">Cancelar</a></p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: user-footer}"></footer>
 </body>
 </html>

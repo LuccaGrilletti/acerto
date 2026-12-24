@@ -1,54 +1,52 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
     <title>Pratos</title>
 </head>
 <body>
-    <h1>Pratos</h1>
+    <header th:replace="~{fragments/layout :: admin-header('dishes')}"></header>
 
-    <p th:if="${message}" th:text="${message}"></p>
+    <main>
+        <h1>Pratos</h1>
 
-    <a th:href="@{/admin/dishes/new}">Novo prato</a>
+        <th:block th:replace="~{fragments/layout :: flash}"></th:block>
 
-    <table>
-        <thead>
-            <tr>
-                <th>Nome</th>
-                <th>Preço P</th>
-                <th>Preço G</th>
-                <th>Modificadores</th>
-                <th>Status</th>
-                <th>Ações</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr th:each="dish : ${dishes}">
-                <td th:text="${dish.name}">Nome</td>
-                <td th:text="|R$ ${#numbers.formatDecimal(dish.priceSmall, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</td>
-                <td th:text="|R$ ${#numbers.formatDecimal(dish.priceLarge, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</td>
-                <td>
-                    <span th:each="option : ${allOptions}" th:if="${dish.allows(option)}"
-                          th:text="${option.label}">Opção</span>
-                    <span th:if="${#sets.isEmpty(dish.options)}">Nenhum</span>
-                </td>
-                <td th:text="${dish.active} ? 'Ativo' : 'Inativo'">Status</td>
-                <td>
-                    <a th:href="@{/admin/dishes/{id}/edit(id=${dish.id})}">Editar</a>
-                    <form th:if="${dish.active}"
-                          th:action="@{/admin/dishes/{id}/deactivate(id=${dish.id})}" method="post">
-                        <button type="submit">Desativar</button>
-                    </form>
-                    <form th:unless="${dish.active}"
-                          th:action="@{/admin/dishes/{id}/activate(id=${dish.id})}" method="post">
-                        <button type="submit">Reativar</button>
-                    </form>
-                </td>
-            </tr>
-            <tr th:if="${#lists.isEmpty(dishes)}">
-                <td colspan="6">Nenhum prato cadastrado.</td>
-            </tr>
-        </tbody>
-    </table>
+        <p><a role="button" th:href="@{/admin/dishes/new}">Novo prato</a></p>
+
+        <p th:if="${#lists.isEmpty(dishes)}">Nenhum prato cadastrado.</p>
+
+        <article th:each="dish : ${dishes}">
+            <header>
+                <strong th:text="${dish.name}">Nome</strong>
+                <br>
+                <small th:text="${dish.active} ? 'Ativo' : 'Inativo'">Ativo</small>
+            </header>
+
+            <p>
+                P <strong th:text="|R$ ${#numbers.formatDecimal(dish.priceSmall, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong>
+                &middot;
+                G <strong th:text="|R$ ${#numbers.formatDecimal(dish.priceLarge, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong>
+            </p>
+            <p>
+                Modificadores:
+                <span th:if="${#sets.isEmpty(dish.options)}">nenhum</span>
+                <span th:each="option : ${allOptions}" th:if="${dish.allows(option)}" th:text="|(${option.label})|">(Sem feijão)</span>
+            </p>
+
+            <footer>
+                <a th:href="@{/admin/dishes/{id}/edit(id=${dish.id})}">Editar</a>
+                <form th:if="${dish.active}"
+                      th:action="@{/admin/dishes/{id}/deactivate(id=${dish.id})}" method="post">
+                    <button type="submit" class="link">Desativar</button>
+                </form>
+                <form th:unless="${dish.active}"
+                      th:action="@{/admin/dishes/{id}/activate(id=${dish.id})}" method="post">
+                    <button type="submit" class="link">Reativar</button>
+                </form>
+            </footer>
+        </article>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: user-footer}"></footer>
 </body>
 </html>

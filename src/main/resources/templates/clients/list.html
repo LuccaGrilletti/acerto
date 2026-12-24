@@ -1,63 +1,63 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
     <title>Clientes</title>
 </head>
 <body>
-    <h1>Clientes</h1>
+    <header th:replace="~{fragments/layout :: admin-header('clients')}"></header>
 
-    <p th:if="${message}" th:text="${message}"></p>
-    <p th:if="${error}" th:text="${error}"></p>
+    <main>
+        <h1>Clientes</h1>
 
-    <section th:if="${accessLink}">
-        <p th:text="${accessLink.passwordReset} ? 'Link para definir uma nova senha:' : 'Link de acesso para o cliente criar o login:'">
-            Link de acesso:</p>
-        <input type="text" readonly size="80" th:value="${accessLink.url}" aria-label="Link de acesso">
-        <p th:text="|Envie pelo WhatsApp. Ele funciona uma vez e vale até ${#temporals.format(accessLink.expiresAt, 'dd/MM/yyyy HH:mm')}. Gerar outro invalida este.|">
-            Validade</p>
-    </section>
+        <th:block th:replace="~{fragments/layout :: flash}"></th:block>
 
-    <a th:href="@{/admin/clients/new}">Novo cliente</a>
+        <article th:if="${accessLink}">
+            <label>
+                <span th:text="${accessLink.passwordReset} ? 'Link para definir uma nova senha' : 'Link de acesso para o cliente criar o login'">
+                    Link de acesso</span>
+                <input type="text" readonly th:value="${accessLink.url}">
+            </label>
+            <small th:text="|Envie pelo WhatsApp. Ele funciona uma vez e vale até ${#temporals.format(accessLink.expiresAt, 'dd/MM/yyyy HH:mm')}. Gerar outro invalida este.|">
+                Validade</small>
+        </article>
 
-    <table>
-        <thead>
-            <tr>
-                <th>Nome</th>
-                <th>Telefone</th>
-                <th>Status</th>
-                <th>Acesso</th>
-                <th>Ações</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr th:each="client : ${clients}">
-                <td th:text="${client.name}">Nome</td>
-                <td th:text="${client.phone}">Telefone</td>
-                <td th:text="${client.active} ? 'Ativo' : 'Inativo'">Status</td>
-                <td th:text="${logins[client.id]} ?: 'Sem acesso'">Acesso</td>
-                <td>
-                    <a th:href="@{/admin/clients/{id}/edit(id=${client.id})}">Editar</a>
-                    <form th:if="${client.active}"
-                          th:action="@{/admin/clients/{id}/access-link(id=${client.id})}" method="post">
-                        <button type="submit"
-                                th:text="${logins[client.id]} ? 'Gerar link de nova senha' : 'Gerar link de acesso'">
-                            Gerar link de acesso</button>
-                    </form>
-                    <form th:if="${client.active}"
-                          th:action="@{/admin/clients/{id}/deactivate(id=${client.id})}" method="post">
-                        <button type="submit">Desativar</button>
-                    </form>
-                    <form th:unless="${client.active}"
-                          th:action="@{/admin/clients/{id}/activate(id=${client.id})}" method="post">
-                        <button type="submit">Reativar</button>
-                    </form>
-                </td>
-            </tr>
-            <tr th:if="${#lists.isEmpty(clients)}">
-                <td colspan="5">Nenhum cliente cadastrado.</td>
-            </tr>
-        </tbody>
-    </table>
+        <p><a role="button" th:href="@{/admin/clients/new}">Novo cliente</a></p>
+
+        <p th:if="${#lists.isEmpty(clients)}">Nenhum cliente cadastrado.</p>
+
+        <article th:each="client : ${clients}">
+            <header>
+                <strong th:text="${client.name}">Nome</strong>
+                <br>
+                <small th:text="${client.active} ? 'Ativo' : 'Inativo'">Ativo</small>
+            </header>
+
+            <p>
+                Telefone: <span th:text="${client.phone}">11999990000</span>
+                <br>
+                Login: <span th:text="${logins[client.id]} ?: 'Sem acesso'">Sem acesso</span>
+            </p>
+
+            <footer>
+                <a th:href="@{/admin/clients/{id}/edit(id=${client.id})}">Editar</a>
+                <form th:if="${client.active}"
+                      th:action="@{/admin/clients/{id}/access-link(id=${client.id})}" method="post">
+                    <button type="submit" class="link"
+                            th:text="${logins[client.id]} ? 'Gerar link de nova senha' : 'Gerar link de acesso'">
+                        Gerar link de acesso</button>
+                </form>
+                <form th:if="${client.active}"
+                      th:action="@{/admin/clients/{id}/deactivate(id=${client.id})}" method="post">
+                    <button type="submit" class="link">Desativar</button>
+                </form>
+                <form th:unless="${client.active}"
+                      th:action="@{/admin/clients/{id}/activate(id=${client.id})}" method="post">
+                    <button type="submit" class="link">Reativar</button>
+                </form>
+            </footer>
+        </article>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: user-footer}"></footer>
 </body>
 </html>

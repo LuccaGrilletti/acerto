@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.hasProperty;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
@@ -101,6 +102,7 @@ class AccountControllerTest {
         mvc.perform(get("/admin/accounts"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("accounts/list"))
+                .andExpect(content().string(containsString("href=\"/admin/accounts\" aria-current=\"page\"")))
                 .andExpect(content().string(containsString("A receber: <strong>R$ 1.234,50</strong>")))
                 .andExpect(content().string(containsString("Deve R$ 1.234,50")))
                 .andExpect(content().string(containsString("Crédito de R$ 20,00")))
@@ -122,6 +124,7 @@ class AccountControllerTest {
         mvc.perform(get("/admin/accounts/{id}", JANE_ID))
                 .andExpect(status().isOk())
                 .andExpect(view().name("accounts/statement"))
+                .andExpect(content().string(containsString("href=\"/admin/accounts\" aria-current=\"page\"")))
                 .andExpect(content().string(containsString("Conta de Jane Doe")))
                 .andExpect(content().string(containsString("Crédito de R$ 50,00")))
                 .andExpect(content().string(containsString("+ R$ 30,00")))
@@ -183,6 +186,7 @@ class AccountControllerTest {
                         .param("paidOn", ""))
                 .andExpect(status().isOk())
                 .andExpect(view().name("accounts/statement"))
+                .andExpect(content().string(containsString("href=\"/admin/accounts\" aria-current=\"page\"")))
                 .andExpect(model().attributeHasFieldErrors("paymentForm", "amount", "method", "paidOn"))
                 .andExpect(model().attributeExists("adjustmentForm"));
 
@@ -203,7 +207,13 @@ class AccountControllerTest {
                         .param("paidOn", "2026-12-25"))
                 .andExpect(status().isOk())
                 .andExpect(model().attributeHasErrors("paymentForm"))
-                .andExpect(content().string(containsString("A data do pagamento não pode estar no futuro")));
+                .andExpect(content().string(containsString("A data do pagamento não pode estar no futuro")))
+                // Only the refused form comes back open, so its message is not hidden.
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<details open=\"open\">\\s*<summary>Registrar pagamento</summary>.*")))
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<details>\\s*<summary>Dar desconto ou cortesia</summary>.*")))
+                .andExpect(content().string(matchesPattern("(?s).*<details>\\s*<summary>Fazer ajuste</summary>.*")));
     }
 
     @Test
@@ -314,9 +324,12 @@ class AccountControllerTest {
                         .param("reason", "Demais"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("accounts/statement"))
+                .andExpect(content().string(containsString("href=\"/admin/accounts\" aria-current=\"page\"")))
                 .andExpect(model().attributeHasErrors("discountForm"))
                 .andExpect(model().attributeExists("paymentForm", "adjustmentForm"))
-                .andExpect(content().string(containsString("O desconto não pode ser maior do que o cliente deve")));
+                .andExpect(content().string(containsString("O desconto não pode ser maior do que o cliente deve")))
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<details open=\"open\">\\s*<summary>Dar desconto ou cortesia</summary>.*")));
     }
 
     @Test
