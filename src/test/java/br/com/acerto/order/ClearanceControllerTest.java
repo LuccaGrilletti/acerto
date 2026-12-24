@@ -77,6 +77,8 @@ class ClearanceControllerTest {
         mvc.perform(get("/admin/menus/{id}/clearance", MENU_ID))
                 .andExpect(status().isOk())
                 .andExpect(view().name("menus/clearance"))
+                .andExpect(content().string(containsString("href=\"/admin/menus\" aria-current=\"page\"")))
+                .andExpect(content().string(containsString("aria-label=\"Sobra P de Nhoque\"")))
                 .andExpect(content().string(containsString("segunda-feira, 21/12")))
                 .andExpect(content().string(containsString("Nhoque")))
                 .andExpect(content().string(containsString("name=\"rows[0].small\" value=\"5\"")))

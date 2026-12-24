@@ -1,44 +1,35 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
     <title>Cardápios</title>
 </head>
 <body>
-    <h1>Cardápios</h1>
+    <header th:replace="~{fragments/layout :: admin-header('menus')}"></header>
 
-    <p th:if="${message}" th:text="${message}"></p>
+    <main>
+        <h1>Cardápios</h1>
 
-    <form th:action="@{/admin/menus}" th:object="${newMenuForm}" method="post">
-        <label>Novo cardápio para a semana do dia
-            <input type="date" th:field="*{day}">
-        </label>
-        <button type="submit">Criar</button>
-        <p th:if="${#fields.hasErrors('day')}" th:errors="*{day}"></p>
-    </form>
+        <th:block th:replace="~{fragments/layout :: flash}"></th:block>
 
-    <table>
-        <thead>
-            <tr>
-                <th>Semana</th>
-                <th>Status</th>
-                <th>Ações</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr th:each="menu : ${menus}">
-                <td th:text="|${#temporals.format(menu.weekStart, 'dd/MM')} a ${#temporals.format(menu.weekEnd, 'dd/MM/yyyy')}|">
-                    21/12 a 27/12/2026
-                </td>
-                <td th:text="${menu.status.label}">Rascunho</td>
-                <td><a th:href="@{/admin/menus/{id}(id=${menu.id})}">Abrir</a></td>
-            </tr>
-            <tr th:if="${#lists.isEmpty(menus)}">
-                <td colspan="3">Nenhum cardápio criado.</td>
-            </tr>
-        </tbody>
-    </table>
+        <form th:action="@{/admin/menus}" th:object="${newMenuForm}" method="post">
+            <label>Novo cardápio para a semana do dia
+                <input type="date" th:field="*{day}">
+            </label>
+            <p th:if="${#fields.hasErrors('day')}" role="alert" th:errors="*{day}"></p>
+            <button type="submit">Criar cardápio</button>
+        </form>
 
-    <p><a th:href="@{/admin/dishes}">Pratos</a></p>
+        <p th:if="${#lists.isEmpty(menus)}">Nenhum cardápio criado.</p>
+
+        <article th:each="menu : ${menus}">
+            <a th:href="@{/admin/menus/{id}(id=${menu.id})}"
+               th:text="|${#temporals.format(menu.weekStart, 'dd/MM')} a ${#temporals.format(menu.weekEnd, 'dd/MM/yyyy')}|">
+                21/12 a 27/12/2026</a>
+            <br>
+            <small th:text="${menu.status.label}">Rascunho</small>
+        </article>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: user-footer}"></footer>
 </body>
 </html>

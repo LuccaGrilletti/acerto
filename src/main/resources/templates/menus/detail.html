@@ -1,103 +1,124 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
     <title>Cardápio da semana</title>
 </head>
 <body>
-    <h1 th:text="|Cardápio de ${#temporals.format(menu.weekStart, 'dd/MM')} a ${#temporals.format(menu.weekEnd, 'dd/MM/yyyy')}|">
-        Cardápio
-    </h1>
-    <p>Status: <strong th:text="${menu.status.label}">Rascunho</strong></p>
+    <header th:replace="~{fragments/layout :: admin-header('menus')}"></header>
 
-    <p th:if="${message}" th:text="${message}"></p>
-    <p th:if="${error}" th:text="${error}"></p>
+    <main>
+        <hgroup>
+            <h1 th:text="|Cardápio de ${#temporals.format(menu.weekStart, 'dd/MM')} a ${#temporals.format(menu.weekEnd, 'dd/MM/yyyy')}|">
+                Cardápio</h1>
+            <p th:text="${menu.status.label}">Rascunho</p>
+        </hgroup>
 
-    <section th:each="day : ${menu.days()}">
-        <h2 th:text="${#temporals.format(day, 'EEEE, dd/MM')}">segunda-feira, 21/12</h2>
-        <ul th:with="offerings=${menu.offeringsOn(day)}">
-            <li th:each="offering : ${offerings}">
-                <span th:text="${offering.dish.name}">Prato</span>
-                &middot;
-                <span th:text="${offering.clearance} ? 'Saldão' : ${offering.saleMode.label}">Quantidade fixa</span>
-                <span th:if="${offering.saleMode.name() == 'STOCK'}"
-                      th:text="|(P: ${offering.smallQuantity}, G: ${offering.largeQuantity})|">(P: 10, G: 5)</span>
-                <span th:if="${offering.saleMode.name() == 'PRE_ORDER'}"
-                      th:text="|(encomendas até ${#temporals.format(offering.orderDeadline, 'dd/MM HH:mm')})|">
-                    (encomendas até 20/12 23:59)
-                </span>
-                <span th:if="${offering.hasPromotion()}">
-                    &middot; Promoção:
-                    <span th:if="${offering.promoPriceSmall}"
-                          th:text="|P R$ ${#numbers.formatDecimal(offering.promoPriceSmall, 1, 'POINT', 2, 'COMMA')}|">P</span>
-                    <span th:if="${offering.promoPriceLarge}"
-                          th:text="|G R$ ${#numbers.formatDecimal(offering.promoPriceLarge, 1, 'POINT', 2, 'COMMA')}|">G</span>
-                </span>
+        <th:block th:replace="~{fragments/layout :: flash}"></th:block>
+
+        <!-- Before the days: each dish added comes back to the top of the page, ready for the next one. -->
+        <details th:if="${menu.draft}" open>
+            <summary>Adicionar prato</summary>
+            <form th:action="@{/admin/menus/{id}/offerings(id=${menu.id})}" th:object="${offeringForm}" method="post">
+                <p th:each="err : ${#fields.globalErrors()}" role="alert" th:text="${err}"></p>
+
+                <label>Dia
+                    <select th:field="*{date}">
+                        <option th:each="day : ${menu.days()}" th:value="${day}"
+                                th:text="${#temporals.format(day, 'EEEE, dd/MM')}">segunda-feira, 21/12</option>
+                    </select>
+                </label>
+                <p th:if="${#fields.hasErrors('date')}" role="alert" th:errors="*{date}"></p>
+
+                <label>Prato
+                    <select th:field="*{dishId}">
+                        <option value="">Escolha...</option>
+                        <option th:each="dish : ${dishes}" th:value="${dish.id}" th:text="${dish.name}">Prato</option>
+                    </select>
+                </label>
+                <p th:if="${#fields.hasErrors('dishId')}" role="alert" th:errors="*{dishId}"></p>
+
+                <fieldset>
+                    <legend>Venda</legend>
+                    <label th:each="mode : ${saleModes}">
+                        <input type="radio" th:field="*{saleMode}" th:value="${mode}">
+                        <span th:text="${mode.label}">Modo</span>
+                    </label>
+                </fieldset>
+                <p th:if="${#fields.hasErrors('saleMode')}" role="alert" th:errors="*{saleMode}"></p>
+
+                <fieldset>
+                    <legend>Marmitas (só para quantidade fixa)</legend>
+                    <label>Tamanho P <input type="number" min="0" inputmode="numeric" th:field="*{smallQuantity}"></label>
+                    <p th:if="${#fields.hasErrors('smallQuantity')}" role="alert" th:errors="*{smallQuantity}"></p>
+                    <label>Tamanho G <input type="number" min="0" inputmode="numeric" th:field="*{largeQuantity}"></label>
+                    <p th:if="${#fields.hasErrors('largeQuantity')}" role="alert" th:errors="*{largeQuantity}"></p>
+                    <p th:if="${#fields.hasErrors('stockQuantitiesValid')}" role="alert" th:errors="*{stockQuantitiesValid}"></p>
+                    <small>Por encomenda, o prazo para encomendar é calculado automaticamente.</small>
+                </fieldset>
+
+                <button type="submit">Adicionar</button>
+            </form>
+        </details>
+
+        <!-- One card per day, one section per dish. -->
+        <article th:each="day : ${menu.days()}" th:with="offerings=${menu.offeringsOn(day)}">
+            <header>
+                <strong th:text="${#temporals.format(day, 'EEEE, dd/MM')}">segunda-feira, 21/12</strong>
+            </header>
+
+            <p th:if="${#lists.isEmpty(offerings)}">Nenhum prato neste dia.</p>
+
+            <section th:each="offering : ${offerings}">
+                <strong th:text="${offering.dish.name}">Prato</strong>
+                <br>
+                <small>
+                    <span th:text="${offering.clearance} ? 'Saldão' : ${offering.saleMode.label}">Quantidade fixa</span>
+                    <span th:if="${offering.saleMode.name() == 'STOCK'}"
+                          th:text="|(P: ${offering.smallQuantity}, G: ${offering.largeQuantity})|">(P: 10, G: 5)</span>
+                    <span th:if="${offering.saleMode.name() == 'PRE_ORDER'}"
+                          th:text="|(encomendas até ${#temporals.format(offering.orderDeadline, 'dd/MM HH:mm')})|">
+                        (encomendas até 20/12 23:59)</span>
+                    <th:block th:if="${offering.hasPromotion()}">
+                        <br>
+                        Promoção:
+                        <span th:if="${offering.promoPriceSmall}"
+                              th:text="|P R$ ${#numbers.formatDecimal(offering.promoPriceSmall, 1, 'POINT', 2, 'COMMA')}|">P</span>
+                        <span th:if="${offering.promoPriceLarge}"
+                              th:text="|G R$ ${#numbers.formatDecimal(offering.promoPriceLarge, 1, 'POINT', 2, 'COMMA')}|">G</span>
+                    </th:block>
+                </small>
+
+                <details>
+                    <summary>Preço promocional</summary>
+                    <form method="post"
+                          th:action="@{/admin/menus/{id}/offerings/{offeringId}/promotion(id=${menu.id},offeringId=${offering.id})}">
+                        <label>Promoção P (R$)
+                            <input type="number" name="small" step="0.01" min="0.01" inputmode="decimal"
+                                   th:value="${offering.promoPriceSmall}">
+                        </label>
+                        <label>Promoção G (R$)
+                            <input type="number" name="large" step="0.01" min="0.01" inputmode="decimal"
+                                   th:value="${offering.promoPriceLarge}">
+                        </label>
+                        <p><small>Deixe em branco para tirar a promoção.</small></p>
+                        <button type="submit">Salvar promoção</button>
+                    </form>
+                </details>
                 <form th:if="${menu.draft}" method="post"
                       th:action="@{/admin/menus/{id}/offerings/{offeringId}/remove(id=${menu.id},offeringId=${offering.id})}">
-                    <button type="submit">Remover</button>
+                    <button type="submit" class="link">Remover</button>
                 </form>
-                <form method="post"
-                      th:action="@{/admin/menus/{id}/offerings/{offeringId}/promotion(id=${menu.id},offeringId=${offering.id})}">
-                    <input type="number" name="small" step="0.01" min="0.01" placeholder="Promo P"
-                           th:value="${offering.promoPriceSmall}">
-                    <input type="number" name="large" step="0.01" min="0.01" placeholder="Promo G"
-                           th:value="${offering.promoPriceLarge}">
-                    <button type="submit">Salvar promoção</button>
-                </form>
-            </li>
-            <li th:if="${#lists.isEmpty(offerings)}">Nenhum prato neste dia.</li>
-        </ul>
-    </section>
+            </section>
+        </article>
 
-    <section th:if="${menu.draft}">
-        <h2>Adicionar prato</h2>
-        <form th:action="@{/admin/menus/{id}/offerings(id=${menu.id})}" th:object="${offeringForm}" method="post">
-            <p th:each="err : ${#fields.globalErrors()}" th:text="${err}"></p>
-
-            <label>Dia
-                <select th:field="*{date}">
-                    <option th:each="day : ${menu.days()}" th:value="${day}"
-                            th:text="${#temporals.format(day, 'EEEE, dd/MM')}">segunda-feira, 21/12</option>
-                </select>
-            </label>
-            <p th:if="${#fields.hasErrors('date')}" th:errors="*{date}"></p>
-
-            <label>Prato
-                <select th:field="*{dishId}">
-                    <option value="">Escolha...</option>
-                    <option th:each="dish : ${dishes}" th:value="${dish.id}" th:text="${dish.name}">Prato</option>
-                </select>
-            </label>
-            <p th:if="${#fields.hasErrors('dishId')}" th:errors="*{dishId}"></p>
-
-            <fieldset>
-                <legend>Venda</legend>
-                <label th:each="mode : ${saleModes}">
-                    <input type="radio" th:field="*{saleMode}" th:value="${mode}">
-                    <span th:text="${mode.label}">Modo</span>
-                </label>
-            </fieldset>
-            <p th:if="${#fields.hasErrors('saleMode')}" th:errors="*{saleMode}"></p>
-
-            <p>Quantidade fixa:</p>
-            <label>P <input type="number" min="0" th:field="*{smallQuantity}"></label>
-            <p th:if="${#fields.hasErrors('smallQuantity')}" th:errors="*{smallQuantity}"></p>
-            <label>G <input type="number" min="0" th:field="*{largeQuantity}"></label>
-            <p th:if="${#fields.hasErrors('largeQuantity')}" th:errors="*{largeQuantity}"></p>
-            <p th:if="${#fields.hasErrors('stockQuantitiesValid')}" th:errors="*{stockQuantitiesValid}"></p>
-            <p>Por encomenda: o prazo para encomendar é calculado automaticamente.</p>
-
-            <button type="submit">Adicionar</button>
-        </form>
-
-        <form th:action="@{/admin/menus/{id}/publish(id=${menu.id})}" method="post">
+        <form th:if="${menu.draft}" th:action="@{/admin/menus/{id}/publish(id=${menu.id})}" method="post">
             <button type="submit">Publicar cardápio</button>
         </form>
-    </section>
 
-    <p><a th:href="@{/admin/menus/{id}/clearance(id=${menu.id})}">Montar saldão com as sobras desta semana</a></p>
+        <p><a th:href="@{/admin/menus/{id}/clearance(id=${menu.id})}">Montar saldão com as sobras desta semana</a></p>
+        <p><a th:href="@{/admin/menus}">Voltar aos cardápios</a></p>
+    </main>
 
-    <p><a th:href="@{/admin/menus}">Voltar aos cardápios</a></p>
+    <footer th:replace="~{fragments/layout :: user-footer}"></footer>
 </body>
 </html>
