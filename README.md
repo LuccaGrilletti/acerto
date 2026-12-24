@@ -98,7 +98,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Login limits per e-mail and network, refusal of common passwords and password change (with unit, integration and WebMvc tests)
 - [ ] Same layout for the admin screens
 - [ ] Push reminders before the deadline (Web Push)
-- [ ] PIX payments via API (QR code and webhook, with signature verification and idempotency)
+- [ ] Card and PIX payments via API (QR code for PIX; webhooks with signature verification and idempotency)
 - [ ] Deployment (planned: AWS Lightsail with Docker Compose, daily `pg_dump` backups to S3)
 - [ ] Event sourcing experiment with Axon Framework (separate branch)
 
