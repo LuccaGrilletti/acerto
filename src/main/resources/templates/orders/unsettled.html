@@ -1,62 +1,61 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
     <title>Pedidos sem confirmação de retirada</title>
 </head>
 <body>
-    <div th:replace="~{fragments/session :: logout}"></div>
-    <p><a th:href="@{/admin/orders}">&larr; Pedidos do dia</a></p>
+    <header th:replace="~{fragments/layout :: admin-header('orders')}"></header>
 
-    <h1>Pedidos sem confirmação de retirada</h1>
+    <main>
+        <h1>Pedidos sem confirmação de retirada</h1>
 
-    <p>O prazo do cliente passou sem "Retirei" nem cancelamento. Confira quem retirou: confirme a retirada ou cancele
-        o pedido (o valor pago fica como crédito).</p>
+        <th:block th:replace="~{fragments/layout :: flash}"></th:block>
 
-    <p th:if="${message}" th:text="${message}"></p>
-    <p th:if="${error}" th:text="${error}"></p>
+        <p>O prazo do cliente passou sem "Retirei" nem cancelamento. Confira quem retirou: confirme a retirada ou cancele
+            o pedido (o valor pago fica como crédito).</p>
 
-    <table>
-        <thead>
-            <tr>
-                <th>Dia</th>
-                <th>Cliente</th>
-                <th>Itens</th>
-                <th>Total</th>
-                <th>Ações</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr th:each="order : ${orders}">
-                <td th:text="${#temporals.format(order.deliveryDate, 'EEE, dd/MM')}">seg, 21/12</td>
-                <td th:text="${clientNames.get(order.clientId)}">Cliente</td>
-                <td>
-                    <ul>
-                        <li th:each="item : ${order.items}">
-                            <span th:text="|${item.quantity}x ${item.dishName} ${item.size.label}|">1x Nhoque G</span>
-                            <span th:each="option : ${item.options}" th:text="|(${option.label})|">(Sem feijão)</span>
-                        </li>
-                    </ul>
-                </td>
-                <td>
-                    <span th:text="|R$ ${#numbers.formatDecimal(order.total, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</span>
-                    <span th:text="${order.paidOnTheSpot} ? '(pago na hora)' : '(anotado na conta)'">(pago na hora)</span>
-                </td>
-                <td>
-                    <form th:action="@{/admin/orders/{id}/pickup(id=${order.id})}" method="post">
-                        <button type="submit">Retirou</button>
-                    </form>
-                    <form th:action="@{/admin/orders/{id}/cancel(id=${order.id})}" method="post">
-                        <input type="hidden" name="from" value="unsettled">
-                        <input type="text" name="reason" placeholder="Motivo (ex.: não retirou)" maxlength="200" required>
-                        <button type="submit">Cancelar</button>
-                    </form>
-                </td>
-            </tr>
-            <tr th:if="${#lists.isEmpty(orders)}">
-                <td colspan="5">Nenhum pedido pendente.</td>
-            </tr>
-        </tbody>
-    </table>
+        <p th:if="${#lists.isEmpty(orders)}">Nenhum pedido pendente.</p>
+
+        <article th:each="order : ${orders}">
+            <header>
+                <strong th:text="${clientNames.get(order.clientId)}">Cliente</strong>
+                <br>
+                <small>
+                    <span th:text="${#temporals.format(order.deliveryDate, 'EEEE, dd/MM')}">segunda-feira, 21/12</span>
+                    &middot;
+                    <span th:text="${order.paidOnTheSpot} ? 'Pago na hora' : 'Anotado na conta'">Pago na hora</span>
+                </small>
+            </header>
+
+            <ul>
+                <li th:each="item : ${order.items}">
+                    <span th:text="|${item.quantity}x ${item.dishName} ${item.size.label}|">1x Nhoque G</span>
+                    <span th:each="option : ${item.options}" th:text="|(${option.label})|">(Sem feijão)</span>
+                </li>
+            </ul>
+            <p>Total: <strong th:text="|R$ ${#numbers.formatDecimal(order.total, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong></p>
+
+            <details>
+                <summary>Cancelar pedido</summary>
+                <form th:action="@{/admin/orders/{id}/cancel(id=${order.id})}" method="post">
+                    <input type="hidden" name="from" value="unsettled">
+                    <label>Motivo do cancelamento
+                        <input type="text" name="reason" placeholder="Ex.: não retirou" maxlength="200" required>
+                    </label>
+                    <button type="submit">Confirmar cancelamento</button>
+                </form>
+            </details>
+
+            <footer>
+                <form th:action="@{/admin/orders/{id}/pickup(id=${order.id})}" method="post">
+                    <button type="submit">Retirou</button>
+                </form>
+            </footer>
+        </article>
+
+        <p><a th:href="@{/admin/orders}">Voltar aos pedidos do dia</a></p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: user-footer}"></footer>
 </body>
 </html>

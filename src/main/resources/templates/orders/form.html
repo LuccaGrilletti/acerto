@@ -1,50 +1,49 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
     <title>Novo pedido</title>
 </head>
 <body>
-    <h1>Novo pedido</h1>
+    <header th:replace="~{fragments/layout :: admin-header('orders')}"></header>
 
-    <form th:action="@{/admin/orders/new}" method="get">
-        <label>Dia do pedido <input type="date" name="date" th:value="${form.date}"></label>
-        <button type="submit">Trocar dia</button>
-    </form>
+    <main>
+        <h1>Novo pedido</h1>
 
-    <p th:if="${#lists.isEmpty(availability)}">
-        Nenhum cardápio publicado para este dia.
-    </p>
+        <p th:if="${#lists.isEmpty(availability)}">Nenhum cardápio publicado para este dia.</p>
 
-    <form th:unless="${#lists.isEmpty(availability)}"
-          th:action="@{/admin/orders}" th:object="${form}" method="post">
-        <h2 th:text="${#temporals.format(form.date, 'EEEE, dd/MM/yyyy')}">segunda-feira, 21/12/2026</h2>
-        <input type="hidden" th:field="*{date}">
+        <!-- Changing the day reloads the menu, so it stays open only when there is nothing to order. -->
+        <details th:open="${#lists.isEmpty(availability)}">
+            <summary>Trocar o dia</summary>
+            <form th:action="@{/admin/orders/new}" method="get">
+                <label>Dia do pedido <input type="date" name="date" th:value="${form.date}" required></label>
+                <button type="submit" class="outline">Trocar dia</button>
+            </form>
+        </details>
 
-        <p th:each="err : ${#fields.globalErrors()}" th:text="${err}"></p>
-        <p th:if="${#fields.hasErrors('anyItemFilled')}" th:errors="*{anyItemFilled}"></p>
-        <p th:if="${#fields.hasErrors('itemsValid')}" th:errors="*{itemsValid}"></p>
-        <p th:if="${#fields.hasErrors('settlementChosen')}" th:errors="*{settlementChosen}"></p>
+        <form th:unless="${#lists.isEmpty(availability)}"
+              th:action="@{/admin/orders}" th:object="${form}" method="post">
+            <h2 th:text="${#temporals.format(form.date, 'EEEE, dd/MM/yyyy')}">segunda-feira, 21/12/2026</h2>
+            <input type="hidden" th:field="*{date}">
 
-        <label>Cliente
-            <select th:field="*{clientId}">
-                <option value="">Escolha...</option>
-                <option th:each="client : ${clients}" th:value="${client.id}" th:text="${client.name}">Cliente</option>
-            </select>
-        </label>
-        <p th:if="${#fields.hasErrors('clientId')}" th:errors="*{clientId}"></p>
+            <p th:each="err : ${#fields.globalErrors()}" role="alert" th:text="${err}"></p>
+            <p th:if="${#fields.hasErrors('anyItemFilled')}" role="alert" th:errors="*{anyItemFilled}"></p>
+            <p th:if="${#fields.hasErrors('itemsValid')}" role="alert" th:errors="*{itemsValid}"></p>
+            <p th:if="${#fields.hasErrors('settlementChosen')}" role="alert" th:errors="*{settlementChosen}"></p>
 
-        <table>
-            <thead>
-                <tr>
-                    <th>Prato e tamanho</th>
-                    <th>Quantidade</th>
-                    <th>Modificadores</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr th:each="row, stat : *{items}">
-                    <td>
+            <label>Cliente
+                <select th:field="*{clientId}">
+                    <option value="">Escolha...</option>
+                    <option th:each="client : ${clients}" th:value="${client.id}" th:text="${client.name}">Cliente</option>
+                </select>
+            </label>
+            <p th:if="${#fields.hasErrors('clientId')}" role="alert" th:errors="*{clientId}"></p>
+
+            <!-- One block per item. Only the first and the filled ones start open. -->
+            <article>
+                <details th:each="row, stat : *{items}"
+                         th:open="${stat.first or !#strings.isEmpty(row.choice)}">
+                    <summary th:text="|Item ${stat.count}|">Item 1</summary>
+                    <label>Prato e tamanho
                         <select th:field="*{items[__${stat.index}__].choice}">
                             <option value="">—</option>
                             <th:block th:each="a : ${availability}">
@@ -56,35 +55,37 @@
                                 </option>
                             </th:block>
                         </select>
-                    </td>
-                    <td><input type="number" min="1" th:field="*{items[__${stat.index}__].quantity}"></td>
-                    <td>
-                        <label th:each="option : ${dishOptions}">
-                            <input type="checkbox" th:field="*{items[__${stat.index}__].options}" th:value="${option}">
-                            <span th:text="${option.label}">Sem feijão</span>
-                        </label>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+                    </label>
+                    <label>Quantidade
+                        <input type="number" min="1" inputmode="numeric" th:field="*{items[__${stat.index}__].quantity}">
+                    </label>
+                    <label th:each="option : ${dishOptions}">
+                        <input type="checkbox" th:field="*{items[__${stat.index}__].options}" th:value="${option}">
+                        <span th:text="${option.label}">Sem feijão</span>
+                    </label>
+                </details>
+            </article>
 
-        <fieldset>
-            <legend>Pagamento</legend>
-            <label>Forma (pago na hora)
-                <select th:field="*{paymentMethod}">
-                    <option value="">Escolha...</option>
-                    <option th:each="method : ${paymentMethods}" th:value="${method}" th:text="${method.label}">PIX</option>
-                </select>
-            </label>
-            <label>
-                <input type="checkbox" th:field="*{payLater}">
-                Anotar na conta para pagar depois
-            </label>
-        </fieldset>
+            <fieldset>
+                <legend>Pagamento</legend>
+                <label>Forma (pago na hora)
+                    <select th:field="*{paymentMethod}">
+                        <option value="">Escolha...</option>
+                        <option th:each="method : ${paymentMethods}" th:value="${method}" th:text="${method.label}">PIX</option>
+                    </select>
+                </label>
+                <label>
+                    <input type="checkbox" th:field="*{payLater}">
+                    Anotar na conta para pagar depois
+                </label>
+            </fieldset>
 
-        <button type="submit">Lançar pedido</button>
-    </form>
+            <button type="submit">Lançar pedido</button>
+        </form>
 
-    <p><a th:href="@{/admin/orders(date=${form.date})}">Voltar aos pedidos</a></p>
+        <p><a th:href="@{/admin/orders(date=${form.date})}">Voltar aos pedidos</a></p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: user-footer}"></footer>
 </body>
 </html>

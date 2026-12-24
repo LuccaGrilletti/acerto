@@ -1,107 +1,115 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
     <title>Pedidos</title>
 </head>
 <body>
-    <div th:replace="~{fragments/session :: logout}"></div>
+    <header th:replace="~{fragments/layout :: admin-header('orders')}"></header>
 
-    <h1 th:text="|Pedidos de ${#temporals.format(date, 'EEEE, dd/MM/yyyy')}|">Pedidos</h1>
+    <main>
+        <h1 th:text="|Pedidos de ${#temporals.format(date, 'EEEE, dd/MM/yyyy')}|">Pedidos</h1>
 
-    <p>
-        <a th:href="@{/admin/orders(date=${date.minusDays(1)})}">&larr; Dia anterior</a>
-        <a th:href="@{/admin/orders(date=${date.plusDays(1)})}">Próximo dia &rarr;</a>
-    </p>
-    <form th:action="@{/admin/orders}" method="get">
-        <label>Ir para o dia <input type="date" name="date" th:value="${date}"></label>
-        <button type="submit">Ver</button>
-    </form>
+        <th:block th:replace="~{fragments/layout :: flash}"></th:block>
 
-    <p th:if="${message}" th:text="${message}"></p>
-    <p th:if="${error}" th:text="${error}"></p>
+        <!-- Placing orders is the admin's most frequent task, so it comes first. -->
+        <p><a role="button" th:href="@{/admin/orders/new(date=${date})}">Novo pedido para este dia</a></p>
 
-    <p th:if="${unsettledCount > 0}">
-        <a th:href="@{/admin/orders/unsettled}" th:text="|${unsettledCount} pedido(s) sem confirmação de retirada|">
-            Pedidos sem confirmação</a>
-    </p>
+        <p th:if="${unsettledCount > 0}">
+            <a th:href="@{/admin/orders/unsettled}" th:text="|${unsettledCount} pedido(s) sem confirmação de retirada|">
+                Pedidos sem confirmação</a>
+        </p>
 
-    <p><a th:href="@{/admin/orders/new(date=${date})}">Novo pedido para este dia</a></p>
+        <nav aria-label="Dias">
+            <ul>
+                <li><a th:href="@{/admin/orders(date=${date.minusDays(1)})}">&larr; Dia anterior</a></li>
+            </ul>
+            <ul>
+                <li><a th:href="@{/admin/orders(date=${date.plusDays(1)})}">Próximo dia &rarr;</a></li>
+            </ul>
+        </nav>
+        <details>
+            <summary>Ir para outro dia</summary>
+            <form th:action="@{/admin/orders}" method="get">
+                <label>Dia <input type="date" name="date" th:value="${date}" required></label>
+                <button type="submit" class="outline">Ver</button>
+            </form>
+        </details>
 
-    <section th:unless="${#lists.isEmpty(production)}">
-        <h2>Produção do dia</h2>
-        <ul>
-            <li th:each="line : ${production}"
-                th:text="|${line.quantity}x ${line.dishName} ${line.size.label}|">2x Nhoque G</li>
-        </ul>
-    </section>
+        <section th:unless="${#lists.isEmpty(production)}">
+            <h2>Produção do dia</h2>
+            <ul>
+                <li th:each="line : ${production}"
+                    th:text="|${line.quantity}x ${line.dishName} ${line.size.label}|">2x Nhoque G</li>
+            </ul>
+        </section>
 
-    <h2>Pedidos</h2>
-    <table>
-        <thead>
-            <tr>
-                <th>Cliente</th>
-                <th>Itens</th>
-                <th>Total</th>
-                <th>Pagamento</th>
-                <th>Ações</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr th:each="order : ${orders}">
-                <td th:text="${clientNames.get(order.clientId)}">Cliente</td>
-                <td>
-                    <ul>
-                        <li th:each="item : ${order.items}">
-                            <span th:text="|${item.quantity}x ${item.dishName} ${item.size.label}|">1x Nhoque G</span>
-                            <span th:each="option : ${item.options}" th:text="|(${option.label})|">(Sem feijão)</span>
-                            <span th:if="${item.promotional}"
-                                  th:text="|(promoção: R$ ${#numbers.formatDecimal(item.unitPrice, 1, 'POINT', 2, 'COMMA')} em vez de R$ ${#numbers.formatDecimal(item.listPrice, 1, 'POINT', 2, 'COMMA')})|">
-                                (promoção)</span>
-                        </li>
-                    </ul>
-                </td>
-                <td>
-                    <span th:text="|R$ ${#numbers.formatDecimal(order.total, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</span>
-                    <ul th:if="${discounts.containsKey(order.id)}">
-                        <li th:each="discount : ${discounts.get(order.id)}"
-                            th:text="|Desconto de R$ ${#numbers.formatDecimal(discount.amount, 1, 'POINT', 2, 'COMMA')}: ${discount.reason}|">
-                            Desconto</li>
-                    </ul>
-                </td>
-                <td th:with="cancellation=${cancellations.get(order.id)}">
+        <h2>Pedidos</h2>
+        <p th:if="${#lists.isEmpty(orders)}">Nenhum pedido para este dia.</p>
+
+        <!-- One card per order. Cancelling and discounts ask for a reason, so their forms stay folded. -->
+        <article th:each="order : ${orders}"
+                 th:with="cancellation=${cancellations.get(order.id)}, pickup=${pickups.get(order.id)}">
+            <header>
+                <strong th:text="${clientNames.get(order.clientId)}">Cliente</strong>
+                <br>
+                <small>
                     <span th:text="${order.paidOnTheSpot} ? 'Pago na hora' : 'Anotado na conta'">Pago na hora</span>
                     <th:block th:if="${cancellation}">
-                        <br><strong th:if="${cancellation.cancelledBy.name() == 'CLIENT'}">Cancelado pelo cliente</strong>
+                        &middot;
+                        <strong th:if="${cancellation.cancelledBy.name() == 'CLIENT'}">Cancelado pelo cliente</strong>
                         <th:block th:unless="${cancellation.cancelledBy.name() == 'CLIENT'}">
                             <strong>Cancelado</strong>: <span th:text="${cancellation.reason}">motivo</span>
                         </th:block>
                     </th:block>
-                    <th:block th:if="${pickups.containsKey(order.id)}">
-                        <br><span th:text="${pickups.get(order.id).confirmedBy.name() == 'CLIENT'} ? 'Retirado (confirmado pelo cliente)' : 'Retirado (confirmado pela casa)'">Retirado</span>
+                    <th:block th:if="${pickup}">
+                        &middot;
+                        <span th:text="${pickup.confirmedBy.name() == 'CLIENT'} ? 'Retirado (confirmado pelo cliente)' : 'Retirado (confirmado pela casa)'">Retirado</span>
                     </th:block>
-                </td>
-                <td>
-                    <form th:unless="${cancellations.containsKey(order.id)}" method="post"
-                          th:action="@{/admin/orders/{id}/cancel(id=${order.id})}">
-                        <input type="text" name="reason" placeholder="Motivo do cancelamento" maxlength="200" required>
-                        <button type="submit">Cancelar</button>
-                    </form>
-                    <form th:unless="${cancellations.containsKey(order.id)}" method="post"
-                          th:action="@{/admin/orders/{id}/discounts(id=${order.id})}">
-                        <input type="number" name="amount" step="0.01" min="0.01" placeholder="Valor" required>
-                        <input type="text" name="reason" placeholder="Motivo do desconto" maxlength="200" required>
-                        <button type="submit">Desconto</button>
-                    </form>
-                    <a th:href="@{/admin/orders/new(from=${order.id})}">Duplicar</a>
-                </td>
-            </tr>
-            <tr th:if="${#lists.isEmpty(orders)}">
-                <td colspan="5">Nenhum pedido para este dia.</td>
-            </tr>
-        </tbody>
-    </table>
+                </small>
+            </header>
 
-    <p><a th:href="@{/admin/menus}">Cardápios</a> · <a th:href="@{/admin/accounts}">Contas</a></p>
+            <ul>
+                <li th:each="item : ${order.items}">
+                    <span th:text="|${item.quantity}x ${item.dishName} ${item.size.label}|">1x Nhoque G</span>
+                    <span th:each="option : ${item.options}" th:text="|(${option.label})|">(Sem feijão)</span>
+                    <span th:if="${item.promotional}"
+                          th:text="|(promoção: R$ ${#numbers.formatDecimal(item.unitPrice, 1, 'POINT', 2, 'COMMA')} em vez de R$ ${#numbers.formatDecimal(item.listPrice, 1, 'POINT', 2, 'COMMA')})|">
+                        (promoção)</span>
+                </li>
+            </ul>
+            <p>Total: <strong th:text="|R$ ${#numbers.formatDecimal(order.total, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong></p>
+            <ul th:if="${discounts.containsKey(order.id)}">
+                <li th:each="discount : ${discounts.get(order.id)}"
+                    th:text="|Desconto de R$ ${#numbers.formatDecimal(discount.amount, 1, 'POINT', 2, 'COMMA')}: ${discount.reason}|">
+                    Desconto</li>
+            </ul>
+
+            <th:block th:unless="${cancellation}">
+                <details>
+                    <summary>Dar desconto</summary>
+                    <form th:action="@{/admin/orders/{id}/discounts(id=${order.id})}" method="post">
+                        <label>Valor (R$)
+                            <input type="number" name="amount" step="0.01" min="0.01" inputmode="decimal" required>
+                        </label>
+                        <label>Motivo do desconto <input type="text" name="reason" maxlength="200" required></label>
+                        <button type="submit">Registrar desconto</button>
+                    </form>
+                </details>
+                <details>
+                    <summary>Cancelar pedido</summary>
+                    <form th:action="@{/admin/orders/{id}/cancel(id=${order.id})}" method="post">
+                        <label>Motivo do cancelamento <input type="text" name="reason" maxlength="200" required></label>
+                        <button type="submit">Confirmar cancelamento</button>
+                    </form>
+                </details>
+            </th:block>
+
+            <footer>
+                <a th:href="@{/admin/orders/new(from=${order.id})}">Duplicar</a>
+            </footer>
+        </article>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: user-footer}"></footer>
 </body>
 </html>

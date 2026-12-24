@@ -39,7 +39,32 @@
         </nav>
     </header>
 
-    <footer th:fragment="client-footer">
+    <!-- Admin navigation, same shape. The most used sections come first. -->
+    <header th:fragment="admin-header(active)">
+        <nav>
+            <ul>
+                <li><strong><a th:href="@{/admin/orders}">Acerto</a></strong></li>
+            </ul>
+            <ul>
+                <li>
+                    <form th:action="@{/logout}" method="post">
+                        <button type="submit" class="link">Sair</button>
+                    </form>
+                </li>
+            </ul>
+        </nav>
+        <nav aria-label="Seções">
+            <ul>
+                <li><a th:href="@{/admin/orders}" th:aria-current="${active == 'orders'} ? 'page'">Pedidos</a></li>
+                <li><a th:href="@{/admin/menus}" th:aria-current="${active == 'menus'} ? 'page'">Cardápios</a></li>
+                <li><a th:href="@{/admin/accounts}" th:aria-current="${active == 'accounts'} ? 'page'">Contas</a></li>
+                <li><a th:href="@{/admin/clients}" th:aria-current="${active == 'clients'} ? 'page'">Clientes</a></li>
+                <li><a th:href="@{/admin/dishes}" th:aria-current="${active == 'dishes'} ? 'page'">Pratos</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <footer th:fragment="user-footer">
         <small>Você entrou como <span sec:authentication="name">usuario@exemplo.com</span>.
             <a th:href="@{/password}">Trocar senha</a></small>
     </footer>

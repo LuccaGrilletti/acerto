@@ -25,6 +25,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
@@ -37,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
@@ -144,6 +146,43 @@ class OrderControllerTest {
                 .andExpect(content().string(containsString("Produção do dia")))
                 .andExpect(content().string(containsString("1x Panqueca P")))
                 .andExpect(content().string(containsString("/admin/orders/new?date=2026-12-21")));
+    }
+
+    @Test
+    @DisplayName("Every orders page has the admin menu, with the section marked, and a way to log out")
+    void showsAdminNavigation() throws Exception {
+        stubForm();
+
+        for (String page : List.of("/admin/orders", "/admin/orders/new", "/admin/orders/unsettled")) {
+            mvc.perform(get(page))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("href=\"/admin/orders\" aria-current=\"page\"")))
+                    .andExpect(content().string(containsString("href=\"/admin/menus\"")))
+                    .andExpect(content().string(containsString("href=\"/admin/accounts\"")))
+                    .andExpect(content().string(containsString("href=\"/admin/clients\"")))
+                    .andExpect(content().string(containsString("href=\"/admin/dishes\"")))
+                    .andExpect(content().string(containsString("action=\"/logout\"")))
+                    .andExpect(content().string(containsString("href=\"/password\"")));
+        }
+    }
+
+    @Test
+    @DisplayName("Opens the first item and the filled ones, leaving the empty ones folded")
+    void opensFilledItems() throws Exception {
+        Order order = savedOrder(false);
+        when(orderService.get(order.getId())).thenReturn(order);
+        stubForm();
+
+        assertEquals(List.of("Item 1"), openItems(get("/admin/orders/new").param("date", "2026-12-21")));
+        assertEquals(List.of("Item 1", "Item 2"),
+                openItems(get("/admin/orders/new").param("from", order.getId().toString())));
+    }
+
+    private List<String> openItems(MockHttpServletRequestBuilder request) throws Exception {
+        String page = mvc.perform(request).andReturn().getResponse().getContentAsString();
+        return Pattern.compile("<details open=\"open\">\\s*<summary>(Item \\d+)</summary>").matcher(page).results()
+                .map(match -> match.group(1))
+                .toList();
     }
 
     @Test

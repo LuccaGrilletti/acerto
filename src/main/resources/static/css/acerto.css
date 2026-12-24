@@ -13,6 +13,11 @@ nav[aria-label="Seções"] {
     justify-content: flex-start;
 }
 
+/* More sections than a phone fits in one row: wrap instead of widening the page. */
+nav[aria-label="Seções"] ul {
+    flex-wrap: wrap;
+}
+
 nav form {
     margin: 0;
 }
@@ -80,6 +85,15 @@ article footer form {
 
 article footer button {
     margin: 0;
+}
+
+/* Actions that need more input stay folded inside the card until asked for. */
+article details {
+    margin-bottom: 0.75rem;
+}
+
+article details form {
+    margin-bottom: 0;
 }
 
 /* A link that is the page's action, alone in its paragraph: full width, easy to tap. */
