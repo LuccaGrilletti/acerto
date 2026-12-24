@@ -1,26 +1,32 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
     <title th:text="${clientId} ? 'Editar cliente' : 'Novo cliente'">Cliente</title>
 </head>
 <body>
-    <h1 th:text="${clientId} ? 'Editar cliente' : 'Novo cliente'">Cliente</h1>
+    <header th:replace="~{fragments/layout :: admin-header('clients')}"></header>
 
-    <form th:action="${clientId} ? @{/admin/clients/{id}(id=${clientId})} : @{/admin/clients}"
-          th:object="${form}" method="post">
-        <label>Nome
-            <input type="text" th:field="*{name}">
-        </label>
-        <p th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></p>
+    <main>
+        <h1 th:text="${clientId} ? 'Editar cliente' : 'Novo cliente'">Cliente</h1>
 
-        <label>Telefone
-            <input type="text" th:field="*{phone}">
-        </label>
-        <p th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></p>
+        <form th:action="${clientId} ? @{/admin/clients/{id}(id=${clientId})} : @{/admin/clients}"
+              th:object="${form}" method="post">
+            <label>Nome
+                <input type="text" th:field="*{name}">
+            </label>
+            <p th:if="${#fields.hasErrors('name')}" role="alert" th:errors="*{name}"></p>
 
-        <button type="submit">Salvar</button>
-        <a th:href="@{/admin/clients}">Cancelar</a>
-    </form>
+            <label>Telefone
+                <input type="tel" th:field="*{phone}">
+            </label>
+            <p th:if="${#fields.hasErrors('phone')}" role="alert" th:errors="*{phone}"></p>
+
+            <button type="submit">Salvar</button>
+        </form>
+
+        <p><a th:href="@{/admin/clients}">Cancelar</a></p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: user-footer}"></footer>
 </body>
 </html>

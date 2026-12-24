@@ -96,7 +96,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Customer ordering screen: pick a day, choose meals, review the total and confirm; refused if prices changed since the review (with unit, integration and WebMvc tests)
 - [x] Mobile-first layout for the customer area and login (Pico.css, checked at phone width in light and dark mode)
 - [x] Login limits per e-mail and network, refusal of common passwords and password change (with unit, integration and WebMvc tests)
-- [ ] Same layout for the admin screens
+- [x] Same layout for the admin screens, with a shared menu
 - [ ] Push reminders before the deadline (Web Push)
 - [ ] Card and PIX payments via API (QR code for PIX; webhooks with signature verification and idempotency)
 - [ ] Deployment (planned: AWS Lightsail with Docker Compose, daily `pg_dump` backups to S3)

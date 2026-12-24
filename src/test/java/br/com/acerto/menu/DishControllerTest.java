@@ -65,6 +65,7 @@ class DishControllerTest {
         mvc.perform(get("/admin/dishes"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("dishes/list"))
+                .andExpect(content().string(containsString("href=\"/admin/dishes\" aria-current=\"page\"")))
                 .andExpect(content().string(containsString("Nhoque")))
                 .andExpect(content().string(containsString("R$ 20,00")))
                 .andExpect(content().string(containsString("R$ 25,50")))
@@ -90,6 +91,7 @@ class DishControllerTest {
         mvc.perform(get("/admin/dishes/new"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("dishes/form"))
+                .andExpect(content().string(containsString("href=\"/admin/dishes\" aria-current=\"page\"")))
                 .andExpect(model().attributeExists("form"))
                 .andExpect(model().attributeDoesNotExist("dishId"))
                 .andExpect(content().string(containsString("Novo prato")))
@@ -135,6 +137,7 @@ class DishControllerTest {
                         .param("priceLarge", ""))
                 .andExpect(status().isOk())
                 .andExpect(view().name("dishes/form"))
+                .andExpect(content().string(containsString("href=\"/admin/dishes\" aria-current=\"page\"")))
                 .andExpect(model().attributeHasFieldErrors("form", "name", "priceSmall", "priceLarge"));
 
         verify(dishService, never()).register(any(), any(), any(), any(), any());
@@ -180,6 +183,7 @@ class DishControllerTest {
                         .param("priceLarge", "25.50"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("dishes/form"))
+                .andExpect(content().string(containsString("href=\"/admin/dishes\" aria-current=\"page\"")))
                 .andExpect(model().attributeHasFieldErrorCode("form", "name", "duplicate"))
                 .andExpect(content().string(containsString("Já existe um prato com este nome")));
     }
@@ -192,6 +196,7 @@ class DishControllerTest {
         mvc.perform(get("/admin/dishes/{id}/edit", ID))
                 .andExpect(status().isOk())
                 .andExpect(view().name("dishes/form"))
+                .andExpect(content().string(containsString("href=\"/admin/dishes\" aria-current=\"page\"")))
                 .andExpect(model().attribute("dishId", ID))
                 .andExpect(content().string(containsString("Editar prato")))
                 .andExpect(content().string(containsString("value=\"Nhoque\"")))

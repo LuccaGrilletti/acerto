@@ -67,6 +67,7 @@ class ClientControllerTest {
         mvc.perform(get("/admin/clients"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("clients/list"))
+                .andExpect(content().string(containsString("href=\"/admin/clients\" aria-current=\"page\"")))
                 .andExpect(content().string(containsString("Jane Doe")))
                 .andExpect(content().string(containsString("/admin/clients/" + ID + "/edit")))
                 .andExpect(content().string(containsString("/admin/clients/" + ID + "/deactivate")));
@@ -115,6 +116,7 @@ class ClientControllerTest {
         mvc.perform(get("/admin/clients/new"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("clients/form"))
+                .andExpect(content().string(containsString("href=\"/admin/clients\" aria-current=\"page\"")))
                 .andExpect(model().attributeExists("form"))
                 .andExpect(model().attributeDoesNotExist("clientId"))
                 .andExpect(content().string(containsString("Novo cliente")));
@@ -140,6 +142,7 @@ class ClientControllerTest {
                         .param("phone", ""))
                 .andExpect(status().isOk())
                 .andExpect(view().name("clients/form"))
+                .andExpect(content().string(containsString("href=\"/admin/clients\" aria-current=\"page\"")))
                 .andExpect(model().attributeHasFieldErrors("form", "name", "phone"));
 
         verify(clientService, never()).register(anyString(), anyString());
@@ -168,6 +171,7 @@ class ClientControllerTest {
                         .param("phone", "11999990000"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("clients/form"))
+                .andExpect(content().string(containsString("href=\"/admin/clients\" aria-current=\"page\"")))
                 .andExpect(model().attributeHasFieldErrorCode("form", "phone", "duplicate"))
                 .andExpect(content().string(containsString("Já existe um cliente com este telefone")));
     }
@@ -180,6 +184,7 @@ class ClientControllerTest {
         mvc.perform(get("/admin/clients/{id}/edit", ID))
                 .andExpect(status().isOk())
                 .andExpect(view().name("clients/form"))
+                .andExpect(content().string(containsString("href=\"/admin/clients\" aria-current=\"page\"")))
                 .andExpect(model().attribute("clientId", ID))
                 .andExpect(content().string(containsString("Editar cliente")))
                 .andExpect(content().string(containsString("value=\"Jane Doe\"")))
