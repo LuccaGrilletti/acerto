@@ -16,3 +16,11 @@ spring:
     url: ${ACERTO_DB_URL}
     username: ${ACERTO_DB_USERNAME}
     password: ${ACERTO_DB_PASSWORD}
+  # One JSON object per line, so a log collector reads fields and a stack trace stays one record.
+  # The banner would be the only plain-text line.
+  main:
+    banner-mode: off
+logging:
+  structured:
+    format:
+      console: ecs
