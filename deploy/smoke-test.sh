@@ -37,6 +37,10 @@ cleanup() {
         compose logs --no-color app >&2 || true
         echo "--- Caddy log" >&2
         compose logs --no-color caddy >&2 || true
+        echo "--- who uses ports 80 and 443" >&2
+        docker ps --all --format '{{.Names}} {{.Status}} {{.Ports}}' >&2 || true
+        # Linux only; sudo, where it needs no password, also shows processes of other users.
+        { sudo -n ss -anptu '( sport = :80 or sport = :443 )' || ss -anptu '( sport = :80 or sport = :443 )'; } 2>/dev/null >&2 || true
     fi
     compose down --volumes --remove-orphans >/dev/null 2>&1 || true
     rm -f "$jar" "$empty_env"
