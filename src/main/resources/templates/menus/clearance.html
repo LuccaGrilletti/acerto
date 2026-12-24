@@ -1,61 +1,76 @@
 <!DOCTYPE html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
     <title>Saldão</title>
 </head>
 <body>
-    <h1 th:text="|Saldão com as sobras de ${#temporals.format(menu.weekStart, 'dd/MM')} a ${#temporals.format(menu.weekEnd, 'dd/MM/yyyy')}|">
-        Saldão</h1>
+    <header th:replace="~{fragments/layout :: admin-header('menus')}"></header>
 
-    <p>
-        As quantidades vêm do estoque registrado menos o que foi pedido. Corrija o que não bater com o que
-        realmente sobrou. Ao criar o saldão, as sobras saem dos dias de origem (que ficam só com o que foi
-        pedido) e são somadas por prato no dia escolhido.
-    </p>
+    <main>
+        <h1 th:text="|Saldão com as sobras de ${#temporals.format(menu.weekStart, 'dd/MM')} a ${#temporals.format(menu.weekEnd, 'dd/MM/yyyy')}|">
+            Saldão</h1>
 
-    <form th:action="@{/admin/menus/{id}/clearance(id=${menu.id})}" th:object="${form}" method="post">
-        <p th:each="err : ${#fields.globalErrors()}" th:text="${err}"></p>
+        <p>
+            As quantidades vêm do estoque registrado menos o que foi pedido. Corrija o que não bater com o que
+            realmente sobrou. Ao criar o saldão, as sobras saem dos dias de origem (que ficam só com o que foi
+            pedido) e são somadas por prato no dia escolhido.
+        </p>
 
-        <label>Dia do saldão (sem pratos no cardápio)
-            <input type="date" th:field="*{date}">
-        </label>
-        <p th:if="${#fields.hasErrors('date')}" th:errors="*{date}"></p>
+        <form th:action="@{/admin/menus/{id}/clearance(id=${menu.id})}" th:object="${form}" method="post">
+            <p th:each="err : ${#fields.globalErrors()}" role="alert" th:text="${err}"></p>
 
-        <label>Preço P (R$) <input type="number" step="0.01" min="0.01" th:field="*{priceSmall}"></label>
-        <p th:if="${#fields.hasErrors('priceSmall')}" th:errors="*{priceSmall}"></p>
-        <label>Preço G (R$) <input type="number" step="0.01" min="0.01" th:field="*{priceLarge}"></label>
-        <p th:if="${#fields.hasErrors('priceLarge')}" th:errors="*{priceLarge}"></p>
+            <label>Dia do saldão (sem pratos no cardápio)
+                <input type="date" th:field="*{date}">
+            </label>
+            <p th:if="${#fields.hasErrors('date')}" role="alert" th:errors="*{date}"></p>
 
-        <table>
-            <thead>
-                <tr>
-                    <th>Dia</th>
-                    <th>Prato</th>
-                    <th>Sobra P</th>
-                    <th>Sobra G</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr th:each="row, stat : *{rows}" th:with="leftover=${leftovers.get(row.offeringId)}">
-                    <td th:text="${leftover} ? ${#temporals.format(leftover.offering.date, 'EEEE, dd/MM')} : ''">segunda-feira</td>
-                    <td th:text="${leftover} ? ${leftover.offering.dish.name} : ''">Nhoque</td>
-                    <td>
-                        <input type="hidden" th:field="*{rows[__${stat.index}__].offeringId}">
-                        <input type="number" min="0" th:field="*{rows[__${stat.index}__].small}">
-                    </td>
-                    <td><input type="number" min="0" th:field="*{rows[__${stat.index}__].large}"></td>
-                </tr>
-                <tr th:if="${#lists.isEmpty(form.rows)}">
-                    <td colspan="4">Esta semana não tem pratos de quantidade fixa.</td>
-                </tr>
-            </tbody>
-        </table>
-        <p th:if="${#fields.hasErrors('rows*')}">Confira as quantidades: informe zero ou mais em cada campo.</p>
+            <label>Preço P (R$)
+                <input type="number" step="0.01" min="0.01" inputmode="decimal" th:field="*{priceSmall}">
+            </label>
+            <p th:if="${#fields.hasErrors('priceSmall')}" role="alert" th:errors="*{priceSmall}"></p>
+            <label>Preço G (R$)
+                <input type="number" step="0.01" min="0.01" inputmode="decimal" th:field="*{priceLarge}">
+            </label>
+            <p th:if="${#fields.hasErrors('priceLarge')}" role="alert" th:errors="*{priceLarge}"></p>
 
-        <button type="submit">Criar saldão</button>
-    </form>
+            <p th:if="${#fields.hasErrors('rows*')}" role="alert">Confira as quantidades: informe zero ou mais em cada campo.</p>
+            <p th:if="${#lists.isEmpty(form.rows)}">Esta semana não tem pratos de quantidade fixa.</p>
 
-    <p><a th:href="@{/admin/menus/{id}(id=${menu.id})}">Voltar ao cardápio</a></p>
+            <table th:unless="${#lists.isEmpty(form.rows)}">
+                <thead>
+                    <tr>
+                        <th>Prato</th>
+                        <th>Sobra P</th>
+                        <th>Sobra G</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row, stat : *{rows}"
+                        th:with="leftover=${leftovers.get(row.offeringId)}, dishName=${leftover} ? ${leftover.offering.dish.name} : ''">
+                        <td>
+                            <span th:text="${dishName}">Nhoque</span>
+                            <br>
+                            <small th:text="${leftover} ? ${#temporals.format(leftover.offering.date, 'EEEE, dd/MM')} : ''">segunda-feira</small>
+                        </td>
+                        <td>
+                            <input type="hidden" th:field="*{rows[__${stat.index}__].offeringId}">
+                            <input type="number" min="0" inputmode="numeric" th:field="*{rows[__${stat.index}__].small}"
+                                   th:attr="aria-label=|Sobra P de ${dishName}|">
+                        </td>
+                        <td>
+                            <input type="number" min="0" inputmode="numeric" th:field="*{rows[__${stat.index}__].large}"
+                                   th:attr="aria-label=|Sobra G de ${dishName}|">
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <button type="submit">Criar saldão</button>
+        </form>
+
+        <p><a th:href="@{/admin/menus/{id}(id=${menu.id})}">Voltar ao cardápio</a></p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: user-footer}"></footer>
 </body>
 </html>
