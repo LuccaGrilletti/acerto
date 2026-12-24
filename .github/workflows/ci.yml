@@ -104,3 +104,20 @@ jobs:
         with:
           version: 1.33.1
           advanced-security: false
+
+  dependencies:
+    name: Review the dependencies
+    # Compares the pull request's dependencies with its base, so it has nothing to do elsewhere.
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Fails on a new dependency with a known high or critical vulnerability, or with a license
+      # outside this list. Only what the pull request adds or changes is checked.
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          allow-licenses: >-
+            Apache-2.0, MIT, MIT-0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, Unlicense, CC0-1.0,
+            EPL-1.0, EPL-2.0, MPL-2.0, LGPL-2.1-or-later, UPL-1.0, BlueOak-1.0.0,
+            GPL-2.0-only WITH Classpath-exception-2.0
