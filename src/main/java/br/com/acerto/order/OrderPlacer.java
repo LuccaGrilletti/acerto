@@ -107,7 +107,11 @@ class OrderPlacer {
 
     /** What can be ordered on a day (published menus) and how much is left of each size. */
     List<OfferingAvailability> availabilityOn(LocalDate date) {
-        List<MenuOffering> offerings = offeringRepository.findOrderableOn(date);
+        return availabilityOf(offeringRepository.findOrderableOn(date));
+    }
+
+    /** How much is left of each size of the offerings, in the given order. */
+    List<OfferingAvailability> availabilityOf(List<MenuOffering> offerings) {
         Map<StockKey, Long> ordered = orderedQuantities(offerings.stream().map(MenuOffering::getId).toList());
         return offerings.stream()
                 .map(o -> new OfferingAvailability(o,
