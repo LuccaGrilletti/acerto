@@ -4,6 +4,8 @@
     <title th:text="${details.passwordReset} ? 'Nova senha' : 'Criar acesso'">Criar acesso</title>
 </head>
 <body>
+    <header th:replace="~{fragments/layout :: brand-header}"></header>
+
     <main>
         <h1 th:text="${details.passwordReset} ? 'Nova senha' : 'Criar acesso'">Criar acesso</h1>
 

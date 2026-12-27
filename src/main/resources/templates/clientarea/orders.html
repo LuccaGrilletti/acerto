@@ -21,9 +21,9 @@
                 <strong th:text="${#temporals.format(order.deliveryDate, 'EEEE, dd/MM')}">segunda-feira, 21/12</strong>
                 <br>
                 <small th:switch="${order.status.name()}">
-                    <span th:case="'PICKED_UP'">Retirado</span>
-                    <span th:case="'CANCELLED'">Cancelado</span>
-                    <span th:case="*">Aguardando retirada</span>
+                    <span th:case="'PICKED_UP'" class="tag settled">Retirado</span>
+                    <span th:case="'CANCELLED'" class="tag">Cancelado</span>
+                    <span th:case="*" class="tag waiting">Aguardando retirada</span>
                 </small>
             </header>
 

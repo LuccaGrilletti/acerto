@@ -9,11 +9,7 @@
     <main>
         <h1>Extrato</h1>
 
-        <p th:if="${statement.owes()}"
-           th:text="|Você deve R$ ${#numbers.formatDecimal(statement.balance, 1, 'POINT', 2, 'COMMA')}|">Você deve</p>
-        <p th:if="${statement.hasCredit()}"
-           th:text="|Você tem crédito de R$ ${#numbers.formatDecimal(statement.balance.abs(), 1, 'POINT', 2, 'COMMA')}|">Crédito</p>
-        <p th:unless="${statement.owes() or statement.hasCredit()}">Sua conta está em dia.</p>
+        <th:block th:replace="~{fragments/layout :: balance(${statement})}"></th:block>
 
         <table>
             <thead>

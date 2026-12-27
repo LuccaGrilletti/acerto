@@ -54,8 +54,8 @@ public class SecurityConfig {
                 .authenticationManager(throttledLogin(users, passwordEncoder, loginThrottle, events))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login", "/error", "/access/**").permitAll()
-                        // Stylesheets and scripts hold no data and style the login page too.
-                        .requestMatchers("/css/**", "/js/**").permitAll()
+                        // Static files hold no data and style the login page too.
+                        .requestMatchers("/css/**", "/js/**", "/fonts/**", "/img/**").permitAll()
                         // The container's health check. The answer is the status alone (application.yaml).
                         .requestMatchers("/actuator/health", "/actuator/health/liveness",
                                 "/actuator/health/readiness").permitAll()

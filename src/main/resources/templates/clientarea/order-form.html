@@ -29,7 +29,7 @@
                     <small th:if="${offering.description}" th:text="${offering.description}">Ao sugo</small>
                 </header>
 
-                <fieldset th:each="choice : ${offering.choices}"
+                <fieldset class="size" th:each="choice : ${offering.choices}"
                           th:with="key=|${offering.id}:${choice.size}|">
                     <legend>
                         <span th:text="|Tamanho ${choice.size.label}|">Tamanho G</span>

@@ -1,8 +1,329 @@
 /*
- * Acerto: small additions on top of Pico CSS (classless build, in vendor/).
- * Pages are plain semantic HTML; rules here are tied to elements, ARIA roles or the two classes
- * below (secondary actions and buttons that look like links).
+ * Acerto: the visual identity, on top of Pico CSS (classless build, in vendor/). See ADR-0016.
+ * The palette is a "prato feito": kale green, roast orange, bean brown, rice white.
+ * Pages are semantic HTML; rules are tied to elements and ARIA roles where possible, and to a few
+ * classes where an element has more than one look.
  */
+
+/* Variable fonts, Latin subset, served from this origin (licenses next to the files). */
+@font-face {
+    font-family: Figtree;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url("../fonts/figtree.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: Gabarito;
+    font-weight: 600 800;
+    font-display: swap;
+    src: url("../fonts/gabarito.woff2") format("woff2");
+}
+
+/* Palette. The selectors repeat Pico's own, which would win over a plain :root. */
+:root:not([data-theme="dark"]) {
+    --brand: #17492f;
+    --page: #f3f6ee;
+    --card: #fff;
+    --current: #17492f;
+    --tint: #f3f6ee;
+    --settled: #1c5e39;
+    --settled-tint: #dcecd9;
+    --waiting: #7a3b05;
+    --waiting-tint: #fde6cd;
+
+    --pico-background-color: var(--page);
+    --pico-color: #1d2a20;
+    --pico-muted-color: #4d5c50;
+    --pico-muted-border-color: #d5ddcf;
+    --pico-table-border-color: #d5ddcf;
+    --pico-primary: #17492f;
+    --pico-primary-hover: #0f3521;
+    --pico-primary-underline: rgba(23, 73, 47, 0.5);
+    --pico-form-element-background-color: #fff;
+    --pico-form-element-active-background-color: #fff;
+    --pico-form-element-border-color: #6d7d70;
+    --pico-form-element-color: #1d2a20;
+    --pico-ins-color: #1c5e39;
+    --pico-del-color: #a3231c;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+        --brand: #133b27;
+        --page: #101a13;
+        --card: #1b2a20;
+        --current: #e6eee3;
+        --tint: #24362a;
+        --settled: #a9dcb0;
+        --settled-tint: #234a31;
+        --waiting: #ffc78f;
+        --waiting-tint: #4d3016;
+
+        --pico-background-color: var(--page);
+        --pico-color: #e6eee3;
+        --pico-muted-color: #a9b8aa;
+        --pico-muted-border-color: #35483a;
+        --pico-table-border-color: #35483a;
+        --pico-primary: #a3d9ab;
+        --pico-primary-hover: #c5ebca;
+        --pico-primary-underline: rgba(163, 217, 171, 0.5);
+        --pico-form-element-background-color: #142018;
+        --pico-form-element-active-background-color: #142018;
+        --pico-form-element-border-color: #7d9081;
+        --pico-form-element-color: #e6eee3;
+        --pico-ins-color: #a9dcb0;
+        --pico-del-color: #ff9d92;
+    }
+}
+
+/* The same in both themes. */
+:root:root:root {
+    --display: Gabarito, system-ui, sans-serif;
+    --pico-font-family-sans-serif: Figtree, system-ui, sans-serif;
+    --pico-border-radius: 0.75rem;
+    --pico-primary-background: #ef8322;
+    --pico-primary-border: #ef8322;
+    --pico-primary-hover-background: #f79a45;
+    --pico-primary-hover-border: #f79a45;
+    --pico-primary-inverse: #24140a;
+    --pico-primary-focus: rgba(239, 131, 34, 0.6);
+    --pico-form-element-active-border-color: #ef8322;
+    --pico-form-element-focus-color: rgba(239, 131, 34, 0.6);
+    --pico-h1-color: var(--pico-color);
+    --pico-h2-color: var(--pico-color);
+    --pico-h3-color: var(--pico-color);
+}
+
+/* One readable column at any width; the bands of colour still reach the edges of the screen. */
+body {
+    overflow-x: clip;
+}
+
+body > header,
+body > main,
+body > footer {
+    max-width: none;
+    padding-inline: max(1rem, (100% - 44rem) / 2);
+}
+
+h1,
+h2,
+h3 {
+    font-family: var(--display);
+    text-wrap: balance;
+}
+
+h1 {
+    --pico-typography-spacing-vertical: 0.75rem;
+}
+
+hgroup h1 {
+    margin-bottom: 0.25rem;
+}
+
+/* Old prices are not errors: muted instead of Pico's red. */
+del {
+    color: var(--pico-muted-color);
+}
+
+/* App header: the name and "Sair", then the sections. */
+body > header {
+    padding-block: 0.75rem 0.5rem;
+    background: var(--brand);
+    color: #fff;
+}
+
+body > header nav {
+    --pico-nav-element-spacing-vertical: 0;
+    color: #fff;
+}
+
+body > header a,
+body > header button.link {
+    --pico-color: #fff;
+    color: #fff;
+}
+
+.logo {
+    font-family: var(--display);
+    font-size: 1.75rem;
+    font-weight: 800;
+    line-height: 1;
+    text-decoration: none;
+}
+
+nav[aria-label="Seções"] a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    margin: 0;
+    padding: 0 0.6rem;
+    border-radius: 1.4rem;
+    font-size: 0.95rem;
+    text-decoration: none;
+}
+
+nav[aria-label="Seções"] li {
+    padding-inline: 0;
+}
+
+nav[aria-label="Seções"] ul {
+    margin-inline: -0.6rem;
+}
+
+nav[aria-label="Seções"] a[aria-current="page"] {
+    background: var(--page);
+    color: var(--current);
+    font-weight: 700;
+}
+
+/* Green band that continues the header, with the plate resting on its lower edge. */
+.hero {
+    display: flow-root;
+    margin-top: calc(-1 * var(--pico-block-spacing-vertical));
+    margin-bottom: 1.5rem;
+    padding-top: 1rem;
+    background: var(--brand);
+    box-shadow: 0 0 0 100vmax var(--brand);
+    clip-path: inset(0 -100vmax);
+}
+
+.hero h1 {
+    margin: 0;
+    color: #fff;
+}
+
+.hero img {
+    display: block;
+    width: min(20rem, 80%);
+    margin: 0 -0.75rem -2.5rem auto;
+}
+
+/* With room to spare, the plate sits beside the title instead of under it. */
+@media (min-width: 768px) {
+    .hero {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 0;
+    }
+
+    .hero h1 {
+        --pico-font-size: 2.75rem;
+    }
+
+    .hero img {
+        width: 16rem;
+        margin: 0 0 -2.5rem;
+    }
+}
+
+/* What the customer owes or has: the number people open the app for. */
+.balance {
+    line-height: 1.2;
+}
+
+.balance strong {
+    display: block;
+    font-family: var(--display);
+    font-size: clamp(2.75rem, 14vw, 3.75rem);
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+/* A list of places to go, each a card that is one link. */
+.links {
+    padding: 0;
+}
+
+.links li {
+    list-style: none;
+    margin-bottom: 0.75rem;
+}
+
+.links a {
+    display: block;
+    padding: 0.9rem 1.1rem;
+    border-radius: 1rem;
+    background: var(--card);
+    color: var(--pico-color);
+    text-decoration: none;
+}
+
+.links a:hover {
+    background: var(--settled-tint);
+}
+
+.links small {
+    display: block;
+    color: var(--pico-muted-color);
+}
+
+.links a::first-letter {
+    text-transform: uppercase;
+}
+
+/* Cards. Pico draws a bar behind the header and the footer; here the card is one surface. */
+article {
+    --pico-card-background-color: var(--card);
+    --pico-card-sectioning-background-color: transparent;
+    --pico-card-border-color: transparent;
+    --pico-card-box-shadow: none;
+    border-radius: 1.25rem;
+}
+
+article > header,
+article > footer {
+    margin-block: 0;
+    padding-block: 0;
+    border: none;
+}
+
+article > header {
+    margin-bottom: 0.75rem;
+}
+
+article > header > strong {
+    display: inline-block;
+    font-family: var(--display);
+    font-size: 1.35rem;
+    line-height: 1.2;
+}
+
+article > header > strong::first-letter {
+    text-transform: uppercase;
+}
+
+/* What was ordered: plain lines, the quantity already leads each one. */
+article ul {
+    padding: 0;
+}
+
+article ul li {
+    list-style: none;
+}
+
+/* Where an order stands, in words; the colour only repeats it. */
+.tag {
+    display: inline-block;
+    margin-top: 0.4rem;
+    padding: 0.15rem 0.7rem;
+    border-radius: 1rem;
+    background: var(--tint);
+    color: var(--pico-muted-color);
+    font-weight: 600;
+}
+
+.tag.waiting {
+    background: var(--waiting-tint);
+    color: var(--waiting);
+}
+
+.tag.settled {
+    background: var(--settled-tint);
+    color: var(--settled);
+}
 
 /* Navigation: no wrapping inside a link; the sections row starts at the left. */
 nav a {
@@ -33,20 +354,43 @@ button.link {
     text-underline-offset: 0.2em;
 }
 
+/* Main actions: pills, easy to hit with a thumb. */
+button:not(.link),
+[role="button"] {
+    min-height: 3.25rem;
+    border-radius: 1.75rem;
+    font-weight: 700;
+}
+
 /* Secondary actions ("Alterar", "Cancelar"): outlined, so the main action stands out. */
 button.outline,
 [role="button"].outline {
+    border-color: var(--pico-primary);
     background: transparent;
     color: var(--pico-primary);
+}
+
+/* Square enough not to be taken for a radio button. */
+[type="checkbox"] {
+    border-radius: 0.35rem;
+}
+
+/* White on orange is too faint for the check mark: checked boxes are green. */
+[type="checkbox"]:checked,
+[type="radio"]:checked {
+    --pico-background-color: #2f7d46;
+    --pico-border-color: #2f7d46;
 }
 
 /* Feedback after an action. */
 [role="status"] {
     color: var(--pico-ins-color);
+    font-weight: 600;
 }
 
 [role="alert"] {
     color: var(--pico-del-color);
+    font-weight: 600;
 }
 
 /* Quantity: a short field beside its label instead of a full-width box. */
@@ -62,13 +406,64 @@ label > input[type="number"] {
     margin-bottom: 0;
 }
 
-/* Choices of a dish: less space between sizes than between dishes. */
-article fieldset {
-    margin-bottom: 1rem;
+/* One size of a dish: price at the left, quantity at the right, options below. */
+.size {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 1rem;
+    align-items: center;
+    margin-bottom: 0.75rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 0.9rem;
+    background: var(--tint);
 }
 
-article fieldset:last-child {
+.size:last-child {
     margin-bottom: 0;
+}
+
+/* A floated legend is an ordinary grid item instead of sitting on the fieldset's border. */
+.size > legend {
+    float: left;
+    align-self: end;
+    margin-bottom: 0.1rem;
+}
+
+.size > legend strong {
+    font-family: var(--display);
+    font-size: 1.2rem;
+    white-space: nowrap;
+}
+
+.size > legend del {
+    white-space: nowrap;
+}
+
+.size > small {
+    grid-column: 1;
+    align-self: start;
+    color: var(--pico-muted-color);
+}
+
+.size > label {
+    grid-column: 1 / -1;
+    margin: 0.6rem 0 0;
+}
+
+.size > label:has(> input[type="number"]) {
+    display: block;
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    margin: 0;
+    font-size: 0.8rem;
+}
+
+.size input[type="number"] {
+    display: block;
+    width: 5.5rem;
+    margin-top: 0.15rem;
+    font-weight: 700;
+    text-align: center;
 }
 
 /* Actions side by side at the bottom of a card. */
@@ -128,6 +523,21 @@ td > input[type="number"] {
 main p > [role="button"] {
     display: block;
     text-align: center;
+}
+
+/* A table is a card too. */
+main table {
+    --pico-background-color: var(--card);
+    border-radius: 1.25rem;
+    background: var(--card);
+}
+
+main tbody:last-child tr:last-child td {
+    border-bottom: none;
+}
+
+main tfoot th {
+    font-size: 1.1rem;
 }
 
 /* Amounts sit in the last column: never split "R$" from the number. */

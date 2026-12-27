@@ -9,17 +9,28 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#17492f">
     <title th:replace="${title}">Acerto</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/img/icon.svg}">
     <link rel="stylesheet" th:href="@{/css/vendor/pico.classless.min.css}">
     <link rel="stylesheet" th:href="@{/css/acerto.css}">
 </head>
 <body>
+    <!-- Only the name, for pages outside both areas: login, access links, password and errors. -->
+    <header th:fragment="brand-header">
+        <nav>
+            <ul>
+                <li><a class="logo" th:href="@{/}">Acerto</a></li>
+            </ul>
+        </nav>
+    </header>
+
     <!-- Customer area navigation; "active" names the current section, marked for screen readers too. -->
     <!-- Two rows, so the sections fit a phone: the name and "Sair", then the sections. -->
     <header th:fragment="client-header(active)">
         <nav>
             <ul>
-                <li><strong><a th:href="@{/client}">Acerto</a></strong></li>
+                <li><a class="logo" th:href="@{/client}">Acerto</a></li>
             </ul>
             <ul>
                 <li>
@@ -43,7 +54,7 @@
     <header th:fragment="admin-header(active)">
         <nav>
             <ul>
-                <li><strong><a th:href="@{/admin/orders}">Acerto</a></strong></li>
+                <li><a class="logo" th:href="@{/admin/orders}">Acerto</a></li>
             </ul>
             <ul>
                 <li>
@@ -68,6 +79,15 @@
         <small>Você entrou como <span sec:authentication="name">usuario@exemplo.com</span>.
             <a th:href="@{/password}">Trocar senha</a></small>
     </footer>
+
+    <!-- The customer's balance; "account" is any view with owes(), hasCredit() and balance. -->
+    <th:block th:fragment="balance(account)">
+        <p th:if="${account.owes()}" class="balance">Você deve <strong
+                th:text="|R$ ${#numbers.formatDecimal(account.balance, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong></p>
+        <p th:if="${account.hasCredit()}" class="balance">Você tem crédito de <strong
+                th:text="|R$ ${#numbers.formatDecimal(account.balance.abs(), 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong></p>
+        <p th:unless="${account.owes() or account.hasCredit()}" class="balance">Sua conta está <strong>em dia</strong></p>
+    </th:block>
 
     <!-- Feedback after an action: flash attributes "message" (done) and "error" (refused). -->
     <th:block th:fragment="flash">
