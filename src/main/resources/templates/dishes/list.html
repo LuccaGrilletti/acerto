@@ -19,7 +19,7 @@
             <header>
                 <strong th:text="${dish.name}">Nome</strong>
                 <br>
-                <small th:text="${dish.active} ? 'Ativo' : 'Inativo'">Ativo</small>
+                <small class="tag" th:classappend="${dish.active} ? 'settled'" th:text="${dish.active} ? 'Ativo' : 'Inativo'">Ativo</small>
             </header>
 
             <p>

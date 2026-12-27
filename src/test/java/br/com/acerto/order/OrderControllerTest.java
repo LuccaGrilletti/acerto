@@ -426,7 +426,7 @@ class OrderControllerTest {
 
         mvc.perform(get("/admin/orders"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Cancelado</strong>: <span>Cliente viajou</span>")))
+                .andExpect(content().string(containsString("Cancelado</strong> <span>Cliente viajou</span>")))
                 .andExpect(content().string(containsString("/admin/orders/" + active.getId() + "/cancel")))
                 .andExpect(content().string(not(
                         containsString("/admin/orders/" + cancelled.getId() + "/cancel"))))

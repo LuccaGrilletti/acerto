@@ -22,8 +22,8 @@
                 <br>
                 <small>
                     <span th:text="${#temporals.format(order.deliveryDate, 'EEEE, dd/MM')}">segunda-feira, 21/12</span>
-                    &middot;
-                    <span th:text="${order.paidOnTheSpot} ? 'Pago na hora' : 'Anotado na conta'">Pago na hora</span>
+                    <br>
+                    <span class="tag" th:classappend="${order.paidOnTheSpot} ? 'settled'" th:text="${order.paidOnTheSpot} ? 'Pago na hora' : 'Anotado na conta'">Pago na hora</span>
                 </small>
             </header>
 

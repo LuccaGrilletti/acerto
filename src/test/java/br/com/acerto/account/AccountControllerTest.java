@@ -103,7 +103,7 @@ class AccountControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("accounts/list"))
                 .andExpect(content().string(containsString("href=\"/admin/accounts\" aria-current=\"page\"")))
-                .andExpect(content().string(containsString("A receber: <strong>R$ 1.234,50</strong>")))
+                .andExpect(content().string(containsString("A receber <strong>R$ 1.234,50</strong>")))
                 .andExpect(content().string(containsString("Deve R$ 1.234,50")))
                 .andExpect(content().string(containsString("Crédito de R$ 20,00")))
                 .andExpect(content().string(containsString("Em dia")))
@@ -126,7 +126,7 @@ class AccountControllerTest {
                 .andExpect(view().name("accounts/statement"))
                 .andExpect(content().string(containsString("href=\"/admin/accounts\" aria-current=\"page\"")))
                 .andExpect(content().string(containsString("Conta de Jane Doe")))
-                .andExpect(content().string(containsString("Crédito de R$ 50,00")))
+                .andExpect(content().string(containsString("Crédito de <strong>R$ 50,00</strong>")))
                 .andExpect(content().string(containsString("+ R$ 30,00")))
                 .andExpect(content().string(containsString("- R$ 50,00")))
                 .andExpect(content().string(containsString("(PIX)")))
@@ -146,7 +146,7 @@ class AccountControllerTest {
         when(account.statement(JANE_ID)).thenReturn(new AccountStatement(new BigDecimal("-15.00"), List.of()));
 
         mvc.perform(get("/admin/accounts/{id}", JANE_ID))
-                .andExpect(content().string(containsString("Crédito de R$ 15,00")))
+                .andExpect(content().string(containsString("Crédito de <strong>R$ 15,00</strong>")))
                 .andExpect(content().string(containsString("Nenhum lançamento.")));
     }
 
@@ -292,7 +292,7 @@ class AccountControllerTest {
                 new AccountStatement(new BigDecimal("280.00"), List.of(discount, charge)));
 
         mvc.perform(get("/admin/accounts/{id}", JANE_ID))
-                .andExpect(content().string(containsString("Deve R$ 280,00")))
+                .andExpect(content().string(containsString("Deve <strong>R$ 280,00</strong>")))
                 .andExpect(content().string(containsString("Descontos e cortesias recebidos: R$ 50,00")))
                 .andExpect(content().string(containsString("Desconto")))
                 .andExpect(content().string(containsString("Ajudou na entrega")))

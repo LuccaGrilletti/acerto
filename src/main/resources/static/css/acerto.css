@@ -325,6 +325,20 @@ body > header .account div button.link {
     text-decoration: none;
 }
 
+/* Its name on the left, where it stands on the right. */
+.links a.split {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.links a.split .tag {
+    flex: none;
+    margin-top: 0;
+    font-size: 0.9rem;
+}
+
 .links a:hover {
     background: var(--settled-tint);
 }

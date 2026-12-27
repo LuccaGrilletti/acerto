@@ -11,14 +11,13 @@
 
         <th:block th:replace="~{fragments/layout :: flash}"></th:block>
 
-        <p>
-            <strong th:if="${statement.owes()}" th:text="|Deve R$ ${#numbers.formatDecimal(statement.balance, 1, 'POINT', 2, 'COMMA')}|">Deve</strong>
-            <strong th:if="${statement.hasCredit()}" th:text="|Crédito de R$ ${#numbers.formatDecimal(statement.balance.abs(), 1, 'POINT', 2, 'COMMA')}|">Crédito</strong>
-            <strong th:unless="${statement.owes() or statement.hasCredit()}">Em dia</strong>
-            <th:block th:if="${statement.totalDiscounts().signum() > 0}">
-                <br>
-                <small th:text="|Descontos e cortesias recebidos: R$ ${#numbers.formatDecimal(statement.totalDiscounts(), 1, 'POINT', 2, 'COMMA')}|">Descontos</small>
-            </th:block>
+        <p th:if="${statement.owes()}" class="balance">Deve <strong
+                th:text="|R$ ${#numbers.formatDecimal(statement.balance, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong></p>
+        <p th:if="${statement.hasCredit()}" class="balance">Crédito de <strong
+                th:text="|R$ ${#numbers.formatDecimal(statement.balance.abs(), 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong></p>
+        <p th:unless="${statement.owes() or statement.hasCredit()}" class="balance">Conta <strong>Em dia</strong></p>
+        <p th:if="${statement.totalDiscounts().signum() > 0}">
+            <small th:text="|Descontos e cortesias recebidos: R$ ${#numbers.formatDecimal(statement.totalDiscounts(), 1, 'POINT', 2, 'COMMA')}|">Descontos</small>
         </p>
 
         <!-- Before the entries, which only grow. A form refused with errors comes back open. -->

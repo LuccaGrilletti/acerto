@@ -21,13 +21,15 @@
 
         <p th:if="${#lists.isEmpty(menus)}">Nenhum cardápio criado.</p>
 
-        <article th:each="menu : ${menus}">
-            <a th:href="@{/admin/menus/{id}(id=${menu.id})}"
-               th:text="|${#temporals.format(menu.weekStart, 'dd/MM')} a ${#temporals.format(menu.weekEnd, 'dd/MM/yyyy')}|">
-                21/12 a 27/12/2026</a>
-            <br>
-            <small th:text="${menu.status.label}">Rascunho</small>
-        </article>
+        <ul th:unless="${#lists.isEmpty(menus)}" class="links">
+            <li th:each="menu : ${menus}">
+                <a th:href="@{/admin/menus/{id}(id=${menu.id})}" class="split">
+                    <strong th:text="|${#temporals.format(menu.weekStart, 'dd/MM')} a ${#temporals.format(menu.weekEnd, 'dd/MM/yyyy')}|">
+                        21/12 a 27/12/2026</strong>
+                    <span class="tag" th:classappend="${menu.draft} ? 'waiting' : 'settled'" th:text="${menu.status.label}">Rascunho</span>
+                </a>
+            </li>
+        </ul>
     </main>
 </body>
 </html>
