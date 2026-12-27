@@ -70,7 +70,7 @@ class DishControllerTest {
                 .andExpect(content().string(containsString("R$ 20,00")))
                 .andExpect(content().string(containsString("R$ 25,50")))
                 .andExpect(content().string(containsString("Sem feijão")))
-                .andExpect(content().string(not(containsString("Só mistura"))))
+                .andExpect(content().string(not(containsString("Só prato principal"))))
                 .andExpect(content().string(containsString("/admin/dishes/" + ID + "/edit")))
                 .andExpect(content().string(containsString("/admin/dishes/" + ID + "/deactivate")));
     }

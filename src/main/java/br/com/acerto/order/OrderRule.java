@@ -13,7 +13,7 @@ public enum OrderRule {
     INVALID_QUANTITY("A quantidade de cada item precisa estar entre 1 e " + OrderItem.MAX_QUANTITY),
     OPTION_NOT_ALLOWED("Este prato não permite uma das opções escolhidas"),
     ACCOMPANIMENT_CHANGED("Os acompanhamentos deste prato mudaram; confira o pedido"),
-    CONFLICTING_OPTIONS("\"Só mistura\" já vem sem feijão; escolha só uma das opções"),
+    CONFLICTING_OPTIONS("\"Só prato principal\" já vem sem feijão; escolha só uma das opções"),
     OUT_OF_STOCK("Não há marmitas suficientes"),
     ALREADY_CANCELLED("Este pedido já foi cancelado"),
     CANCELLATION_REASON_REQUIRED("Informe o motivo do cancelamento"),

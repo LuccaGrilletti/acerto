@@ -105,7 +105,7 @@ class OrderTest {
     }
 
     @Test
-    @DisplayName("Rejects \"só mistura\" together with \"sem feijão\"")
+    @DisplayName("Rejects \"só prato principal\" together with \"sem feijão\"")
     void rejectsConflictingOptions() {
         assertRule(OrderRule.CONFLICTING_OPTIONS, () -> OrderItem.of(mondayNhoque, MealSize.SMALL,
                 Set.of(DishOption.PROTEIN_ONLY, DishOption.WITHOUT_BEANS), 1));

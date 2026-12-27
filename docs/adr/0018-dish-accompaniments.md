@@ -29,7 +29,7 @@ dish, and the admin has to be able to type them.
 - **An order naming an accompaniment that is gone, or that changed between included
   and priced, is refused** with an explanation. A changed price is caught by the
   total the customer reviewed (ADR-0013).
-- **"Só mistura" takes out rice and beans only.** It does not touch the
+- **"Só prato principal" takes out rice and beans only.** It does not touch the
   accompaniments, and both can be combined.
 - **Production** counts meals with different choices as different lines.
 

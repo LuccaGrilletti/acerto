@@ -87,7 +87,7 @@ class AccompanimentOrdersIntegrationTest {
         assertEquals(2, stored.getItems().size());
         assertEquals(new BigDecimal("81.00"), stored.getTotal());
         OrderItem changed = stored.getItems().stream().filter(item -> item.getQuantity() == 2).findFirst().orElseThrow();
-        assertEquals(List.of("Só mistura", "Sem batata palha", "Sem salada", "Com queijo"), changed.getDetails());
+        assertEquals(List.of("Só prato principal", "Sem batata palha", "Sem salada", "Com queijo"), changed.getDetails());
         assertEquals(2, orderService.get(stored.getId()).getItems().size());
         assertEquals(1, orderService.availabilityOn(MONDAY).size());
         assertEquals(3, orderService.availabilityOn(MONDAY).getFirst().offering().getDish().getAccompaniments().size());
@@ -103,7 +103,7 @@ class AccompanimentOrdersIntegrationTest {
 
         Order stored = orderService.get(id);
         assertEquals(new BigDecimal("28.00"), stored.getTotal());
-        assertEquals(List.of("Só mistura", "Sem salada", "Com queijo"), stored.getItems().getFirst().getDetails());
+        assertEquals(List.of("Só prato principal", "Sem salada", "Com queijo"), stored.getItems().getFirst().getDetails());
     }
 
     @Test
