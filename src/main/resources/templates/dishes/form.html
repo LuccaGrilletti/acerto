@@ -33,7 +33,7 @@
             <p th:if="${#fields.hasErrors('largeNotCheaperThanSmall')}" role="alert" th:errors="*{largeNotCheaperThanSmall}"></p>
 
             <fieldset>
-                <legend>Modificadores permitidos (tamanho P/G vale para todos)</legend>
+                <legend>Opções que o cliente pode escolher</legend>
                 <label th:each="option : ${allOptions}">
                     <input type="checkbox" th:field="*{options}" th:value="${option}">
                     <span th:text="${option.label}">Opção</span>
@@ -45,7 +45,5 @@
 
         <p><a th:href="@{/admin/dishes}">Cancelar</a></p>
     </main>
-
-    <footer th:replace="~{fragments/layout :: user-footer}"></footer>
 </body>
 </html>

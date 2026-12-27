@@ -178,9 +178,21 @@ class OrderControllerTest {
                 openItems(get("/admin/orders/new").param("from", order.getId().toString())));
     }
 
+    @Test
+    @DisplayName("Each dish carries the options it allows, so the form offers only those")
+    void listsOptionsOfEachDish() throws Exception {
+        stubForm();
+
+        mvc.perform(get("/admin/orders/new").param("date", "2026-12-21"))
+                .andExpect(content().string(containsString(
+                        "data-options=\"WITHOUT_BEANS\" value=\"" + NHOQUE_OFFERING + ":LARGE\"")))
+                .andExpect(content().string(not(containsString(
+                        "data-options=\"WITHOUT_BEANS\" value=\"" + PANQUECA_OFFERING))));
+    }
+
     private List<String> openItems(MockHttpServletRequestBuilder request) throws Exception {
         String page = mvc.perform(request).andReturn().getResponse().getContentAsString();
-        return Pattern.compile("<details open=\"open\">\\s*<summary>(Item \\d+)</summary>").matcher(page).results()
+        return Pattern.compile("<details data-order-item open=\"open\">\\s*<summary>(Item \\d+)</summary>").matcher(page).results()
                 .map(match -> match.group(1))
                 .toList();
     }

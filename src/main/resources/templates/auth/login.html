@@ -4,8 +4,14 @@
     <title>Entrar</title>
 </head>
 <body>
+    <header th:replace="~{fragments/layout :: brand-header}"></header>
+
     <main>
-        <h1>Entrar</h1>
+        <div class="hero">
+            <h1>Entrar</h1>
+            <!-- Decoration: the empty text keeps it out of screen readers. -->
+            <img th:src="@{/img/plate.svg}" alt="" width="330" height="330">
+        </div>
 
         <!-- One message for every failure, so the form does not reveal who has an account (ADR-0010). -->
         <p th:if="${param.error}" role="alert">E-mail ou senha inválidos.</p>

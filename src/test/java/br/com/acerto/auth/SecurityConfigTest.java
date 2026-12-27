@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
@@ -149,12 +150,25 @@ class SecurityConfigTest {
 
     @Test
     @WithAnonymousUser
-    @DisplayName("Stylesheets are public, so the login page is styled before anyone logs in")
-    void stylesheetsArePublic() throws Exception {
+    @DisplayName("Styles, scripts, fonts and images are public, so the login page is styled before anyone logs in")
+    void staticFilesArePublic() throws Exception {
         mvc.perform(get("/css/acerto.css"))
                 .andExpect(status().isOk());
         mvc.perform(get("/css/vendor/pico.classless.min.css"))
                 .andExpect(status().isOk());
+        mvc.perform(get("/js/acerto.js"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("text/javascript"));
+        for (String font : List.of("figtree", "gabarito")) {
+            mvc.perform(get("/fonts/{font}.woff2", font))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType("font/woff2"));
+        }
+        for (String image : List.of("plate", "icon")) {
+            mvc.perform(get("/img/{image}.svg", image))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType("image/svg+xml"));
+        }
     }
 
     @Test

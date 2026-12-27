@@ -8,6 +8,8 @@
     <title>Erro</title>
 </head>
 <body>
+    <header th:replace="~{fragments/layout :: brand-header}"></header>
+
     <main th:switch="${status}">
         <th:block th:case="404">
             <h1>Página não encontrada</h1>

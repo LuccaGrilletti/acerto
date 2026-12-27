@@ -54,7 +54,7 @@ class ClientAreaControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("clientarea/home"))
                 .andExpect(content().string(containsString("Olá, Jane Doe!")))
-                .andExpect(content().string(containsString("Você deve R$ 1.234,50")))
+                .andExpect(content().string(containsString("Você deve <strong>R$ 1.234,50</strong>")))
                 .andExpect(content().string(containsString("jane@example.com")))
                 .andExpect(content().string(containsString("action=\"/logout\"")));
     }
@@ -64,11 +64,11 @@ class ClientAreaControllerTest {
     void showsCreditAndSettled() throws Exception {
         when(service.home(JANE)).thenReturn(new ClientHome("Jane Doe", new BigDecimal("-20.00")));
         mvc.perform(get("/client").with(user(JANE)))
-                .andExpect(content().string(containsString("Você tem crédito de R$ 20,00")));
+                .andExpect(content().string(containsString("Você tem crédito de <strong>R$ 20,00</strong>")));
 
         when(service.home(JANE)).thenReturn(new ClientHome("Jane Doe", BigDecimal.ZERO));
         mvc.perform(get("/client").with(user(JANE)))
-                .andExpect(content().string(containsString("Sua conta está em dia.")));
+                .andExpect(content().string(containsString("Sua conta <strong>Em dia</strong>")));
     }
 
     @Test
@@ -92,7 +92,7 @@ class ClientAreaControllerTest {
         mvc.perform(get("/client/statement").with(user(JANE)))
                 .andExpect(status().isOk())
                 .andExpect(view().name("clientarea/statement"))
-                .andExpect(content().string(containsString("Você tem crédito de R$ 25,00")))
+                .andExpect(content().string(containsString("Você tem crédito de <strong>R$ 25,00</strong>")))
                 .andExpect(content().string(containsString("Pedido para 21/12")))
                 .andExpect(content().string(containsString("(cancelado)")))
                 .andExpect(content().string(containsString("+ R$ 50,00")))
@@ -113,6 +113,19 @@ class ClientAreaControllerTest {
                         "href=\"/client/statement\" aria-current=\"page\"")))
                 .andExpect(content().string(not(containsString(
                         "href=\"/client/orders\" aria-current"))));
+    }
+
+    @Test
+    @DisplayName("The account menu holds the login, the password change and the logout")
+    void showsAccountMenu() throws Exception {
+        when(service.statement(JANE)).thenReturn(new ClientStatement(BigDecimal.ZERO, List.of()));
+
+        mvc.perform(get("/client/statement").with(user(JANE)))
+                .andExpect(content().string(containsString("<details class=\"account\">")))
+                .andExpect(content().string(containsString("<strong>" + JANE.getUsername() + "</strong>")))
+                .andExpect(content().string(containsString("href=\"/password\"")))
+                .andExpect(content().string(containsString("action=\"/logout\"")))
+                .andExpect(content().string(containsString("src=\"/js/acerto.js\"")));
     }
 
     @Test

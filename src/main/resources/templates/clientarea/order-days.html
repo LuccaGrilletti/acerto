@@ -13,13 +13,13 @@
 
         <th:block th:unless="${#lists.isEmpty(days)}">
             <p>Para qual dia?</p>
-            <p th:each="day : ${days}">
-                <a th:href="@{/client/order/{date}(date=${day})}" role="button" class="outline"
-                   th:text="${#temporals.format(day, 'EEEE, dd/MM')}">segunda-feira, 21/12</a>
-            </p>
+            <ul class="links">
+                <li th:each="day : ${days}">
+                    <a th:href="@{/client/order/{date}(date=${day})}"><strong
+                            th:text="${#temporals.format(day, 'EEEE, dd/MM')}">segunda-feira, 21/12</strong></a>
+                </li>
+            </ul>
         </th:block>
     </main>
-
-    <footer th:replace="~{fragments/layout :: user-footer}"></footer>
 </body>
 </html>

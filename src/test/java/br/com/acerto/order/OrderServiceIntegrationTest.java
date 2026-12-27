@@ -243,6 +243,13 @@ class OrderServiceIntegrationTest {
     }
 
     @Test
+    @DisplayName("Reads the options of each dish of the day outside the transaction, for the order form")
+    void showsAvailabilityWithOptions() {
+        assertEquals(List.of(Set.of(DishOption.WITHOUT_BEANS), Set.of()),
+                orderService.availabilityOn(MONDAY).stream().map(a -> a.offering().getDish().getOptions()).toList());
+    }
+
+    @Test
     @DisplayName("Lists the day's orders with items and options readable outside the transaction")
     void listsOrdersOfADay() {
         orderService.placeByAdmin(jane, MONDAY, List.of(

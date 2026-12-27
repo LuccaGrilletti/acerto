@@ -40,7 +40,7 @@
 
             <!-- One block per item. Only the first and the filled ones start open. -->
             <article>
-                <details th:each="row, stat : *{items}"
+                <details data-order-item th:each="row, stat : *{items}"
                          th:open="${stat.first or !#strings.isEmpty(row.choice)}">
                     <summary th:text="|Item ${stat.count}|">Item 1</summary>
                     <label>Prato e tamanho
@@ -48,7 +48,7 @@
                             <option value="">—</option>
                             <th:block th:each="a : ${availability}">
                                 <option th:each="size : ${sizes}"
-                                        th:value="|${a.offering.id}:${size}|"
+                                        th:data-options="${#strings.setJoin(a.offering.dish.options, ' ')}" th:value="|${a.offering.id}:${size}|"
                                         th:disabled="${a.remaining(size) != null and a.remaining(size) == 0}"
                                         th:text="|${a.offering.dish.name} ${size.label} — R$ ${#numbers.formatDecimal(a.offering.priceFor(size), 1, 'POINT', 2, 'COMMA')}${a.offering.promoPriceFor(size) != null ? ' promoção' : ''}${a.remaining(size) != null ? ' (restam ' + a.remaining(size) + ')' : ' (encomenda)'}|">
                                     Nhoque G
@@ -59,10 +59,12 @@
                     <label>Quantidade
                         <input type="number" min="1" inputmode="numeric" th:field="*{items[__${stat.index}__].quantity}">
                     </label>
-                    <label th:each="option : ${dishOptions}">
-                        <input type="checkbox" th:field="*{items[__${stat.index}__].options}" th:value="${option}">
-                        <span th:text="${option.label}">Sem feijão</span>
-                    </label>
+                    <div data-exclusive>
+                        <label th:each="option : ${dishOptions}">
+                            <input type="checkbox" th:field="*{items[__${stat.index}__].options}" th:value="${option}">
+                            <span th:text="${option.label}">Sem feijão</span>
+                        </label>
+                    </div>
                 </details>
             </article>
 
@@ -85,7 +87,5 @@
 
         <p><a th:href="@{/admin/orders(date=${form.date})}">Voltar aos pedidos</a></p>
     </main>
-
-    <footer th:replace="~{fragments/layout :: user-footer}"></footer>
 </body>
 </html>
