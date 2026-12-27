@@ -39,7 +39,7 @@ updates:
     cooldown:
       default-days: 7
     ignore:
-      # A major PostgreSQL upgrade needs a dump and restore, and the Testcontainers image in
-      # TestcontainersConfiguration must move with it: done by hand, never by a bot.
+      # A major PostgreSQL upgrade needs a dump and restore: done by hand, never by a bot. The
+      # tests use the image of deploy/compose.yaml, so they need no change.
       - dependency-name: postgres
         update-types: ["version-update:semver-major"]
