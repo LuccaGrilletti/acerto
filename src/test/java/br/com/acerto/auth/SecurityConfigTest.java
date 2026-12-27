@@ -150,12 +150,15 @@ class SecurityConfigTest {
 
     @Test
     @WithAnonymousUser
-    @DisplayName("Styles, fonts and images are public, so the login page is styled before anyone logs in")
+    @DisplayName("Styles, scripts, fonts and images are public, so the login page is styled before anyone logs in")
     void staticFilesArePublic() throws Exception {
         mvc.perform(get("/css/acerto.css"))
                 .andExpect(status().isOk());
         mvc.perform(get("/css/vendor/pico.classless.min.css"))
                 .andExpect(status().isOk());
+        mvc.perform(get("/js/acerto.js"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("text/javascript"));
         for (String font : List.of("figtree", "gabarito")) {
             mvc.perform(get("/fonts/{font}.woff2", font))
                     .andExpect(status().isOk())

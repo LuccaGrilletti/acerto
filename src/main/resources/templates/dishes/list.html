@@ -28,9 +28,9 @@
                 G <strong th:text="|R$ ${#numbers.formatDecimal(dish.priceLarge, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong>
             </p>
             <p>
-                Modificadores:
-                <span th:if="${#sets.isEmpty(dish.options)}">nenhum</span>
-                <span th:each="option : ${allOptions}" th:if="${dish.allows(option)}" th:text="|(${option.label})|">(Sem feijão)</span>
+                Opções:
+                <span th:if="${#sets.isEmpty(dish.options)}">nenhuma</span>
+                <small th:each="option : ${allOptions}" th:if="${dish.allows(option)}" class="tag" th:text="${option.label}">Sem feijão</small>
             </p>
 
             <footer>
@@ -46,7 +46,5 @@
             </footer>
         </article>
     </main>
-
-    <footer th:replace="~{fragments/layout :: user-footer}"></footer>
 </body>
 </html>

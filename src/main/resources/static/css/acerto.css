@@ -178,6 +178,80 @@ nav[aria-label="Seções"] a[aria-current="page"] {
     font-weight: 700;
 }
 
+/* Account menu: a panel that opens over the page, at the right. */
+.account {
+    position: relative;
+    margin: 0;
+}
+
+.account summary {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    color: #fff;
+}
+
+.account[open] > summary {
+    margin-bottom: 0;
+}
+
+/* Pico greys the summary of an open panel with a longer selector than ".account summary". */
+body > header .account > summary:not([role]) {
+    color: #fff;
+}
+
+.account summary:focus-visible {
+    border-radius: 0.5rem;
+    outline: 2px solid var(--pico-primary-border);
+}
+
+/* Pico's arrow is grey: this one takes the text's white. */
+.account summary::after {
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: -0.25rem 0 0;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    background: none;
+    transform: rotate(45deg);
+}
+
+.account[open] summary::after {
+    margin-top: 0.25rem;
+    transform: rotate(-135deg);
+}
+
+.account > div {
+    position: absolute;
+    z-index: 10;
+    right: 0;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    padding: 1rem 1.1rem 0.5rem;
+    border-radius: 1rem;
+    background: var(--card);
+    box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.25);
+    color: var(--pico-color);
+}
+
+.account small,
+.account small strong {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+body > header .account div a,
+body > header .account div button.link {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 2.75rem;
+    margin: 0;
+    padding: 0;
+    color: var(--pico-primary);
+}
+
 /* Green band that continues the header, with the plate resting on its lower edge. */
 .hero {
     display: flow-root;
@@ -302,6 +376,11 @@ article ul {
 
 article ul li {
     list-style: none;
+}
+
+/* Two tags in a row, such as the options of a dish. */
+.tag + .tag {
+    margin-left: 0.35rem;
 }
 
 /* Where an order stands, in words; the colour only repeats it. */

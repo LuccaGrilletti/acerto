@@ -68,7 +68,7 @@ class ClientAreaControllerTest {
 
         when(service.home(JANE)).thenReturn(new ClientHome("Jane Doe", BigDecimal.ZERO));
         mvc.perform(get("/client").with(user(JANE)))
-                .andExpect(content().string(containsString("Sua conta está <strong>em dia</strong>")));
+                .andExpect(content().string(containsString("Sua conta <strong>Em dia</strong>")));
     }
 
     @Test
@@ -113,6 +113,19 @@ class ClientAreaControllerTest {
                         "href=\"/client/statement\" aria-current=\"page\"")))
                 .andExpect(content().string(not(containsString(
                         "href=\"/client/orders\" aria-current"))));
+    }
+
+    @Test
+    @DisplayName("The account menu holds the login, the password change and the logout")
+    void showsAccountMenu() throws Exception {
+        when(service.statement(JANE)).thenReturn(new ClientStatement(BigDecimal.ZERO, List.of()));
+
+        mvc.perform(get("/client/statement").with(user(JANE)))
+                .andExpect(content().string(containsString("<details class=\"account\">")))
+                .andExpect(content().string(containsString("<strong>" + JANE.getUsername() + "</strong>")))
+                .andExpect(content().string(containsString("href=\"/password\"")))
+                .andExpect(content().string(containsString("action=\"/logout\"")))
+                .andExpect(content().string(containsString("src=\"/js/acerto.js\"")));
     }
 
     @Test

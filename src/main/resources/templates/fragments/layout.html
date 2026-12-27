@@ -14,6 +14,7 @@
     <link rel="icon" type="image/svg+xml" th:href="@{/img/icon.svg}">
     <link rel="stylesheet" th:href="@{/css/vendor/pico.classless.min.css}">
     <link rel="stylesheet" th:href="@{/css/acerto.css}">
+    <script th:src="@{/js/acerto.js}" defer></script>
 </head>
 <body>
     <!-- Only the name, for pages outside both areas: login, access links, password and errors. -->
@@ -26,20 +27,13 @@
     </header>
 
     <!-- Customer area navigation; "active" names the current section, marked for screen readers too. -->
-    <!-- Two rows, so the sections fit a phone: the name and "Sair", then the sections. -->
+    <!-- Two rows, so the sections fit a phone: the name and the account menu, then the sections. -->
     <header th:fragment="client-header(active)">
         <nav>
             <ul>
                 <li><a class="logo" th:href="@{/client}">Acerto</a></li>
             </ul>
-            <ul>
-                <li>
-                    <!-- Logout is a POST with the CSRF token, so another site cannot log the user out. -->
-                    <form th:action="@{/logout}" method="post">
-                        <button type="submit" class="link">Sair</button>
-                    </form>
-                </li>
-            </ul>
+            <details th:replace="~{fragments/layout :: account-menu}"></details>
         </nav>
         <nav aria-label="Seções">
             <ul>
@@ -56,13 +50,7 @@
             <ul>
                 <li><a class="logo" th:href="@{/admin/orders}">Acerto</a></li>
             </ul>
-            <ul>
-                <li>
-                    <form th:action="@{/logout}" method="post">
-                        <button type="submit" class="link">Sair</button>
-                    </form>
-                </li>
-            </ul>
+            <details th:replace="~{fragments/layout :: account-menu}"></details>
         </nav>
         <nav aria-label="Seções">
             <ul>
@@ -75,10 +63,18 @@
         </nav>
     </header>
 
-    <footer th:fragment="user-footer">
-        <small>Você entrou como <span sec:authentication="name">usuario@exemplo.com</span>.
-            <a th:href="@{/password}">Trocar senha</a></small>
-    </footer>
+    <!-- Who is logged in and what they can do with the login, folded until asked for. -->
+    <details th:fragment="account-menu" class="account">
+        <summary>Conta</summary>
+        <div>
+            <small>Você entrou como <strong sec:authentication="name">usuario@exemplo.com</strong></small>
+            <a th:href="@{/password}">Trocar senha</a>
+            <!-- Logout is a POST with the CSRF token, so another site cannot log the user out. -->
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="link">Sair</button>
+            </form>
+        </div>
+    </details>
 
     <!-- The customer's balance; "account" is any view with owes(), hasCredit() and balance. -->
     <th:block th:fragment="balance(account)">
@@ -86,7 +82,7 @@
                 th:text="|R$ ${#numbers.formatDecimal(account.balance, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong></p>
         <p th:if="${account.hasCredit()}" class="balance">Você tem crédito de <strong
                 th:text="|R$ ${#numbers.formatDecimal(account.balance.abs(), 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong></p>
-        <p th:unless="${account.owes() or account.hasCredit()}" class="balance">Sua conta está <strong>em dia</strong></p>
+        <p th:unless="${account.owes() or account.hasCredit()}" class="balance">Sua conta <strong>Em dia</strong></p>
     </th:block>
 
     <!-- Feedback after an action: flash attributes "message" (done) and "error" (refused). -->

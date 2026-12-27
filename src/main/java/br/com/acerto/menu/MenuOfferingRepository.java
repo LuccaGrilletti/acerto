@@ -29,9 +29,9 @@ public interface MenuOfferingRepository extends JpaRepository<MenuOffering, UUID
     /** Whether any menu has an offering on the day, published or not. */
     boolean existsByDate(LocalDate date);
 
-    /** Offerings of a day that can be ordered (published menus only), with their dishes. */
+    /** Offerings of a day that can be ordered (published menus only), with their dishes and options. */
     @Query("""
-            select o from MenuOffering o join fetch o.dish d join o.weeklyMenu m
+            select o from MenuOffering o join fetch o.dish d left join fetch d.options join o.weeklyMenu m
             where o.date = :date and m.status = br.com.acerto.menu.MenuStatus.PUBLISHED
             order by d.name
             """)

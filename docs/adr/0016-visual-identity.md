@@ -32,7 +32,12 @@ ink, red margin), a street-market poster (yellow and red, huge prices) and a
 - **Colour never carries meaning alone.** An order's state is written out, and
   the colour repeats it. Button text is dark, because white on this orange is
   too faint; checked boxes are green for the same reason.
-- **A few classes** (`hero`, `balance`, `links`, `size`, `tag`, `logo`) join
+- **JavaScript where it makes a form easier**, in one file of this origin,
+  `js/acerto.js`: options that exclude each other, fields that matter for only
+  one answer, the options of the chosen dish, and the account menu. Pages opt
+  in with `data-` attributes. The rules stay on the server, which validates
+  every form again.
+- **A few classes** (`hero`, `balance`, `links`, `size`, `tag`, `logo`, `account`) join
   the two of ADR-0014, where one element needs more than one look.
 
 ## Alternatives considered

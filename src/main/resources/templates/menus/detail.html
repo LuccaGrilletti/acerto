@@ -46,15 +46,17 @@
                 </fieldset>
                 <p th:if="${#fields.hasErrors('saleMode')}" role="alert" th:errors="*{saleMode}"></p>
 
-                <fieldset>
-                    <legend>Marmitas (só para quantidade fixa)</legend>
+                <fieldset data-shown-when="saleMode=STOCK">
+                    <legend>Quantas marmitas</legend>
                     <label>Tamanho P <input type="number" min="0" inputmode="numeric" th:field="*{smallQuantity}"></label>
                     <p th:if="${#fields.hasErrors('smallQuantity')}" role="alert" th:errors="*{smallQuantity}"></p>
                     <label>Tamanho G <input type="number" min="0" inputmode="numeric" th:field="*{largeQuantity}"></label>
                     <p th:if="${#fields.hasErrors('largeQuantity')}" role="alert" th:errors="*{largeQuantity}"></p>
                     <p th:if="${#fields.hasErrors('stockQuantitiesValid')}" role="alert" th:errors="*{stockQuantitiesValid}"></p>
-                    <small>Por encomenda, o prazo para encomendar é calculado automaticamente.</small>
                 </fieldset>
+                <p data-shown-when="saleMode=PRE_ORDER">
+                    <small>O prazo para encomendar é calculado automaticamente.</small>
+                </p>
 
                 <button type="submit">Adicionar</button>
             </form>
@@ -118,7 +120,5 @@
         <p><a th:href="@{/admin/menus/{id}/clearance(id=${menu.id})}">Montar saldão com as sobras desta semana</a></p>
         <p><a th:href="@{/admin/menus}">Voltar aos cardápios</a></p>
     </main>
-
-    <footer th:replace="~{fragments/layout :: user-footer}"></footer>
 </body>
 </html>
