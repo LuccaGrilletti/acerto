@@ -2,6 +2,9 @@ package br.com.acerto.auth;
 
 import br.com.acerto.auth.AccessLinkAdminController.ShownLink;
 import br.com.acerto.auth.AccessLinkService.IssuedLink;
+import br.com.acerto.client.Client;
+import br.com.acerto.client.ClientService;
+import br.com.acerto.client.WhatsApp;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,15 +41,23 @@ class AccessLinkAdminControllerTest {
     @MockitoBean
     private AccessLinkService service;
 
+    @MockitoBean
+    private ClientService clients;
+
     @Test
     @DisplayName("Issues a link and shows its full URL once on the client list")
     void issues() throws Exception {
         when(service.issue(CLIENT_ID)).thenReturn(new IssuedLink("tok3n", EXPIRES, false));
+        when(clients.get(CLIENT_ID)).thenReturn(Client.create("Jane Doe", "(11) 99999-0000"));
+        String message = """
+                Oi, Jane Doe! Use este link para criar o seu login e fazer pedidos: http://localhost/access/tok3n
+                Ele funciona uma vez e vale até 21/12 às 10:00.""";
 
         mvc.perform(post("/admin/clients/{id}/access-link", CLIENT_ID).with(csrf()))
                 .andExpect(redirectedUrl("/admin/clients"))
                 .andExpect(flash().attribute("accessLink",
-                        new ShownLink(CLIENT_ID, "http://localhost/access/tok3n", EXPIRES, false)));
+                        new ShownLink("Jane Doe", "http://localhost/access/tok3n", EXPIRES, false,
+                                WhatsApp.linkTo("11999990000", message))));
     }
 
     @Test
