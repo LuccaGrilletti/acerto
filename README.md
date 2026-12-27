@@ -50,7 +50,7 @@ Design decisions:
 - Pragmatic hexagonal approach: the JPA entity doubles as the domain model and carries its own invariants, and ports are introduced only at real boundaries, such as the client account and the payment gateway ([ADR-0002](docs/adr/0002-jpa-entity-as-domain-model.md)).
 - Authentication is session-based with Spring Security, with CSRF protection on; external webhooks are authenticated by signature, not by session ([ADR-0003](docs/adr/0003-session-based-authentication.md)). Authorization is checked twice: on URL groups (`/admin/**`, `/client/**`) and with `@PreAuthorize` on the services, where a customer may read only their own account.
 - Business rules live in services and entities, never in controllers, so a REST layer can be added later without rework.
-- Pages are mobile first and share Thymeleaf fragments; styles come from Pico CSS and one small stylesheet, both served by the app, so the content security policy allows no third-party or inline code ([ADR-0014](docs/adr/0014-mobile-first-layout-with-pico.md)).
+- Pages are mobile first and share Thymeleaf fragments; styles come from Pico CSS and one small stylesheet, both served by the app, so the content security policy allows no third-party or inline code ([ADR-0014](docs/adr/0014-mobile-first-layout-with-pico.md)). Colours, fonts and the illustration are described in [ADR-0016](docs/adr/0016-visual-identity.md).
 - Schema is owned by Flyway; Hibernate runs with `ddl-auto: validate`.
 - Planned experiment: an event-sourced implementation of the client account with Axon Framework (open-source modules only), on a separate branch and compared against the ledger once the first version is in use.
 
@@ -75,6 +75,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 | [0013](docs/adr/0013-customer-orders-window-and-debt-limit.md) | Customer orders: ordering window, debt limit and the ordering screen |
 | [0014](docs/adr/0014-mobile-first-layout-with-pico.md) | Mobile-first layout with Pico CSS, served from this origin |
 | [0015](docs/adr/0015-login-limits-and-password-rules.md) | Login limits, password rules and password change |
+| [0016](docs/adr/0016-visual-identity.md) | Visual identity: palette, fonts and illustration on top of Pico CSS |
 
 ## Current state
 
@@ -97,6 +98,8 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Mobile-first layout for the customer area and login (Pico.css, checked at phone width in light and dark mode)
 - [x] Login limits per e-mail and network, refusal of common passwords and password change (with unit, integration and WebMvc tests)
 - [x] Same layout for the admin screens, with a shared menu
+- [x] Visual identity (palette, fonts, illustration, light and dark) on the login pages and the customer area
+- [ ] Visual identity: finish the admin screens
 - [ ] Push reminders before the deadline (Web Push)
 - [ ] Card and PIX payments via API (QR code for PIX; webhooks with signature verification and idempotency)
 - [ ] Deployment (planned: AWS Lightsail with Docker Compose, daily `pg_dump` backups to S3)
