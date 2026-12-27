@@ -24,7 +24,6 @@ import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -45,10 +44,6 @@ public class OrderController {
     private final ClientService clientService;
     private final Clock clock;
 
-    /** How many meals of a dish and size the kitchen must make on the day. */
-    public record ProductionLine(String dishName, MealSize size, long quantity) {
-    }
-
     @GetMapping
     public String list(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                        Model model) {
@@ -62,11 +57,12 @@ public class OrderController {
         model.addAttribute("pickups", orderService.pickupsOf(orders.stream().map(Order::getId).toList()));
         model.addAttribute("unsettledCount", orderService.unsettled().size());
         model.addAttribute("discounts", orderService.discountsOf(orders.stream().map(Order::getId).toList()));
-        model.addAttribute("clientNames", clientService.list().stream()
-                .collect(Collectors.toMap(Client::getId, Client::getName)));
-        model.addAttribute("production", production(orders.stream()
+        Map<UUID, String> clientNames = clientService.list().stream()
+                .collect(Collectors.toMap(Client::getId, Client::getName));
+        model.addAttribute("clientNames", clientNames);
+        model.addAttribute("production", ProductionLine.of(orders.stream()
                 .filter(order -> !cancellations.containsKey(order.getId()))
-                .toList()));
+                .toList(), clientNames));
         return LIST_VIEW;
     }
 
@@ -182,18 +178,5 @@ public class OrderController {
         model.addAttribute("dishOptions", DishOption.values());
         model.addAttribute("paymentMethods", PaymentMethod.values());
         return FORM_VIEW;
-    }
-
-    private static List<ProductionLine> production(List<Order> orders) {
-        record Key(String dishName, MealSize size) {
-        }
-        Map<Key, Long> totals = orders.stream()
-                .flatMap(order -> order.getItems().stream())
-                .collect(Collectors.groupingBy(item -> new Key(item.getDishName(), item.getSize()),
-                        Collectors.summingLong(OrderItem::getQuantity)));
-        return totals.entrySet().stream()
-                .map(e -> new ProductionLine(e.getKey().dishName(), e.getKey().size(), e.getValue()))
-                .sorted(Comparator.comparing(ProductionLine::dishName).thenComparing(ProductionLine::size))
-                .toList();
     }
 }
