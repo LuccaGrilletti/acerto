@@ -379,8 +379,8 @@ article ul li {
 }
 
 /* Two tags in a row, such as the options of a dish. */
-.tag + .tag {
-    margin-left: 0.35rem;
+.tag:has(+ .tag) {
+    margin-right: 0.35rem;
 }
 
 /* Where an order stands, in words; the colour only repeats it. */
@@ -414,7 +414,7 @@ article ul li {
 }
 
 .production .tag {
-    margin-top: 0;
+    margin-block: 0.15rem;
     font-size: 0.85rem;
     text-transform: uppercase;
 }
@@ -544,6 +544,18 @@ label > input[type="number"] {
     margin: 0.6rem 0 0;
 }
 
+.size > .choices {
+    grid-column: 1 / -1;
+}
+
+.size > .choices label {
+    margin: 0.6rem 0 0;
+}
+
+.choices small {
+    color: var(--pico-muted-color);
+}
+
 .size > label:has(> input[type="number"]) {
     display: block;
     grid-row: 1 / span 2;
@@ -558,6 +570,21 @@ label > input[type="number"] {
     margin-top: 0.15rem;
     font-weight: 700;
     text-align: center;
+}
+
+/* Two fields of one entry side by side, the second a short amount. */
+.row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 7.5rem;
+    column-gap: 0.75rem;
+}
+
+main .row > label:has(> input) {
+    display: block;
+}
+
+main .row > label > input[type="number"] {
+    width: 100%;
 }
 
 /* Actions side by side at the bottom of a card. */
@@ -638,6 +665,15 @@ main tfoot th {
 main td:last-child,
 main th:last-child {
     white-space: nowrap;
+}
+
+main td.amount {
+    white-space: nowrap;
+}
+
+/* The extras go under the price of the dish. */
+main td.amount small {
+    display: block;
 }
 
 /* Wide tables scroll sideways on small screens instead of widening the page. */

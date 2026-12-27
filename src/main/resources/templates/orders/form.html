@@ -59,6 +59,11 @@
                     <label>Quantidade
                         <input type="number" min="1" inputmode="numeric" th:field="*{items[__${stat.index}__].quantity}">
                     </label>
+                    <!-- One group per dish that has accompaniments; the script shows the chosen dish's. -->
+                    <div th:each="a : ${availability}" th:unless="${#lists.isEmpty(a.offering.dish.accompaniments)}"
+                         th:data-offering="${a.offering.id}">
+                        <th:block th:replace="~{fragments/accompaniments :: boxes(|items[${stat.index}].accompaniments|, ${row.isFor(a.offering.id) ? row.accompaniments : noPicks}, ${a.offering.dish.accompaniments})}"></th:block>
+                    </div>
                     <div data-exclusive>
                         <label th:each="option : ${dishOptions}">
                             <input type="checkbox" th:field="*{items[__${stat.index}__].options}" th:value="${option}">

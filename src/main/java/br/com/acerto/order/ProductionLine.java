@@ -1,6 +1,5 @@
 package br.com.acerto.order;
 
-import br.com.acerto.menu.DishOption;
 import br.com.acerto.menu.MealSize;
 
 import java.util.Collection;
@@ -8,21 +7,19 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
- * What the kitchen makes on a day: meals of one dish, size and set of options, and who ordered
- * them. Meals with different options are different lines, because they are packed differently.
+ * What the kitchen makes on a day: meals of one dish, size and choices (options and
+ * accompaniments), and who ordered them. Meals with different choices are different lines, because they are packed differently.
  */
-public record ProductionLine(String dishName, MealSize size, List<DishOption> options, List<Buyer> buyers) {
+public record ProductionLine(String dishName, MealSize size, List<String> details, List<Buyer> buyers) {
 
     /** One client's meals in the line, summed over their orders of the day. */
     public record Buyer(String name, long quantity) {
     }
 
-    private record Key(String dishName, MealSize size, Set<DishOption> options) {
+    private record Key(String dishName, MealSize size, List<String> details) {
     }
 
     public long quantity() {
@@ -31,22 +28,21 @@ public record ProductionLine(String dishName, MealSize size, List<DishOption> op
 
     /**
      * Sums the orders, which must not include cancelled ones. Lines of the same dish and size stay
-     * together, the one without options first.
+     * together, the plain one first.
      */
     static List<ProductionLine> of(Collection<Order> orders, Map<UUID, String> clientNames) {
         Map<Key, Map<UUID, Long>> meals = new HashMap<>();
         for (Order order : orders) {
             for (OrderItem item : order.getItems()) {
-                meals.computeIfAbsent(new Key(item.getDishName(), item.getSize(), Set.copyOf(item.getOptions())),
+                meals.computeIfAbsent(new Key(item.getDishName(), item.getSize(), item.getDetails()),
                         key -> new HashMap<>()).merge(order.getClientId(), (long) item.getQuantity(), Long::sum);
             }
         }
         return meals.entrySet().stream()
                 .map(line -> new ProductionLine(line.getKey().dishName(), line.getKey().size(),
-                        line.getKey().options().stream().sorted().toList(), buyers(line.getValue(), clientNames)))
+                        line.getKey().details(), buyers(line.getValue(), clientNames)))
                 .sorted(Comparator.comparing(ProductionLine::dishName).thenComparing(ProductionLine::size)
-                        .thenComparing(line -> line.options().stream().map(option -> String.valueOf(option.ordinal()))
-                                .collect(Collectors.joining())))
+                        .thenComparing(line -> String.join(", ", line.details())))
                 .toList();
     }
 

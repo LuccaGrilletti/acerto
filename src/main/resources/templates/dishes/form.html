@@ -40,8 +40,47 @@
                 </label>
             </fieldset>
 
+            <fieldset>
+                <legend>Tem acompanhamento?</legend>
+                <label><input type="radio" name="hasAccompaniments" value="false" th:checked="*{!hasAccompaniments}"> Não</label>
+                <label><input type="radio" name="hasAccompaniments" value="true" th:checked="*{hasAccompaniments}"> Sim</label>
+            </fieldset>
+
+            <div data-shown-when="hasAccompaniments=true">
+                <p><small>Sem preço, já vem no prato e o cliente pode tirar. Com preço, o cliente acrescenta e paga
+                    por marmita. Para tirar um da lista, apague o nome.</small></p>
+                <p th:if="${#fields.hasErrors('accompanimentsNamed')}" role="alert" th:errors="*{accompanimentsNamed}"></p>
+                <p th:if="${#fields.hasErrors('accompanimentsDistinct')}" role="alert" th:errors="*{accompanimentsDistinct}"></p>
+
+                <div id="accompaniment-rows">
+                    <th:block th:each="row, stat : *{accompaniments}">
+                        <div th:replace="~{:: accompaniment-row(${stat.index}, ${row})}"></div>
+                        <p th:if="${#fields.hasErrors('accompaniments[__${stat.index}__].*')}" role="alert"
+                           th:errors="*{accompaniments[__${stat.index}__].*}"></p>
+                    </th:block>
+                </div>
+                <button type="button" class="outline" data-adds-row="accompaniment-row" data-to="accompaniment-rows">Adicionar outro</button>
+                <datalist id="accompaniment-names">
+                    <option th:each="name : ${accompanimentNames}" th:value="${name}"></option>
+                </datalist>
+            </div>
+
             <button type="submit">Salvar</button>
         </form>
+
+        <!-- Copied by the script for each new row, with the next index. -->
+        <template id="accompaniment-row">
+            <div class="row" th:fragment="accompaniment-row(index, row)" th:with="index=${index} ?: '{index}'">
+                <label>Acompanhamento
+                    <input type="text" th:name="|accompaniments[${index}].name|" th:value="${row?.name}"
+                           maxlength="60" list="accompaniment-names" placeholder="Ex.: Batata palha">
+                </label>
+                <label>Preço (R$)
+                    <input type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="Já vem"
+                           th:name="|accompaniments[${index}].price|" th:value="${row?.price}">
+                </label>
+            </div>
+        </template>
 
         <p><a th:href="@{/admin/dishes}">Cancelar</a></p>
     </main>

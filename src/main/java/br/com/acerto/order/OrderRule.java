@@ -12,6 +12,7 @@ public enum OrderRule {
     OFFERING_NOT_ON_DATE("Todos os itens precisam ser do dia do pedido"),
     INVALID_QUANTITY("A quantidade de cada item precisa estar entre 1 e " + OrderItem.MAX_QUANTITY),
     OPTION_NOT_ALLOWED("Este prato não permite uma das opções escolhidas"),
+    ACCOMPANIMENT_CHANGED("Os acompanhamentos deste prato mudaram; confira o pedido"),
     CONFLICTING_OPTIONS("\"Só mistura\" já vem sem feijão; escolha só uma das opções"),
     OUT_OF_STOCK("Não há marmitas suficientes"),
     ALREADY_CANCELLED("Este pedido já foi cancelado"),

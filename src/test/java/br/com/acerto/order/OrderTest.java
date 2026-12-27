@@ -72,7 +72,7 @@ class OrderTest {
     void snapshotSurvivesDishChange() {
         OrderItem item = OrderItem.of(mondayNhoque, MealSize.SMALL, null, 1);
 
-        nhoque.update("Nhoque de batata", null, new BigDecimal("30"), new BigDecimal("35"), Set.of());
+        nhoque.update("Nhoque de batata", null, new BigDecimal("30"), new BigDecimal("35"), Set.of(), List.of());
 
         assertEquals("Nhoque", item.getDishName());
         assertEquals(new BigDecimal("20.00"), item.getUnitPrice());

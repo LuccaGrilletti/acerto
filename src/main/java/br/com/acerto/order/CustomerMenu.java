@@ -1,5 +1,6 @@
 package br.com.acerto.order;
 
+import br.com.acerto.menu.Accompaniment;
 import br.com.acerto.menu.DishOption;
 import br.com.acerto.menu.MealSize;
 import br.com.acerto.menu.SaleMode;
@@ -28,11 +29,11 @@ public record CustomerMenu(LocalDate date, List<Offering> offerings) {
     }
 
     /**
-     * One dish on the day, with the modifiers its dish allows and one choice per size it is sold
+     * One dish on the day, with what its dish lets the customer choose and one choice per size it is sold
      * in (a stock offering registered with no meals of a size is not sold in that size).
      */
     public record Offering(UUID id, String dishName, String description, SaleMode saleMode,
-                           Set<DishOption> options, List<Choice> choices) {
+                           Set<DishOption> options, List<Accompaniment> accompaniments, List<Choice> choices) {
     }
 
     /**

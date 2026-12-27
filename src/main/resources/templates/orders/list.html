@@ -41,7 +41,7 @@
             <details th:each="line : ${production}">
                 <summary>
                     <strong th:text="|${line.quantity()}x ${line.dishName} ${line.size.label}|">2x Nhoque G</strong>
-                    <span th:each="option : ${line.options}" class="tag waiting" th:text="${option.label}">Sem feijão</span>
+                    <span th:each="detail : ${line.details}" class="tag waiting" th:text="${detail}">Sem feijão</span>
                 </summary>
                 <ul>
                     <li th:each="buyer : ${line.buyers}"
@@ -78,7 +78,7 @@
             <ul>
                 <li th:each="item : ${order.items}">
                     <span th:text="|${item.quantity}x ${item.dishName} ${item.size.label}|">1x Nhoque G</span>
-                    <span th:each="option : ${item.options}" th:text="|(${option.label})|">(Sem feijão)</span>
+                    <span th:unless="${#lists.isEmpty(item.details)}" th:text="|(${#strings.listJoin(item.details, ', ')})|">(Sem feijão)</span>
                     <span th:if="${item.promotional}"
                           th:text="|(promoção: R$ ${#numbers.formatDecimal(item.unitPrice, 1, 'POINT', 2, 'COMMA')} em vez de R$ ${#numbers.formatDecimal(item.listPrice, 1, 'POINT', 2, 'COMMA')})|">
                         (promoção)</span>

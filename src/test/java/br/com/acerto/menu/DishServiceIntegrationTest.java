@@ -79,7 +79,7 @@ class DishServiceIntegrationTest {
         Dish panqueca = service.register("Panqueca", null, SMALL, LARGE, Set.of());
 
         assertThrows(DuplicateDishNameException.class,
-                () -> service.update(panqueca.getId(), "nhoque", null, SMALL, LARGE, Set.of()));
+                () -> service.update(panqueca.getId(), "nhoque", null, SMALL, LARGE, Set.of(), List.of()));
         assertEquals("Panqueca", service.get(panqueca.getId()).getName());
     }
 
@@ -89,7 +89,7 @@ class DishServiceIntegrationTest {
         Dish nhoque = service.register("Nhoque", null, SMALL, LARGE, Set.of(DishOption.WITHOUT_BEANS));
 
         service.update(nhoque.getId(), "Nhoque", "Ao sugo", new BigDecimal("22.00"), new BigDecimal("28.00"),
-                Set.of(DishOption.PROTEIN_ONLY));
+                Set.of(DishOption.PROTEIN_ONLY), List.of());
 
         Dish stored = service.get(nhoque.getId());
         assertEquals("Ao sugo", stored.getDescription());
@@ -103,7 +103,7 @@ class DishServiceIntegrationTest {
     void clearsOptions() {
         Dish nhoque = service.register("Nhoque", null, SMALL, LARGE, Set.of(DishOption.WITHOUT_BEANS));
 
-        service.update(nhoque.getId(), "Nhoque", null, SMALL, LARGE, Set.of());
+        service.update(nhoque.getId(), "Nhoque", null, SMALL, LARGE, Set.of(), List.of());
 
         assertTrue(service.get(nhoque.getId()).getOptions().isEmpty());
     }
@@ -128,7 +128,7 @@ class DishServiceIntegrationTest {
         assertThrows(DishNotFoundException.class, () -> service.get(unknown));
         assertThrows(DishNotFoundException.class, () -> service.deactivate(unknown));
         assertThrows(DishNotFoundException.class,
-                () -> service.update(unknown, "Nhoque", null, SMALL, LARGE, Set.of()));
+                () -> service.update(unknown, "Nhoque", null, SMALL, LARGE, Set.of(), List.of()));
     }
 
     @Test
@@ -151,5 +151,24 @@ class DishServiceIntegrationTest {
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
                 "INSERT INTO dishes (id, name, price_small, price_large) VALUES (?, 'X', 30.00, 20.00)",
                 UUID.randomUUID()));
+    }
+
+    @Test
+    @DisplayName("Stores accompaniments, replaces them on update and suggests the names in use")
+    void storesAccompaniments() {
+        UUID id = service.register("Strogonoff", null, SMALL, LARGE, Set.of(DishOption.WITHOUT_BEANS, DishOption.PROTEIN_ONLY),
+                List.of(new Accompaniment("Batata palha", null), new Accompaniment("Queijo", new BigDecimal("3")))).getId();
+        service.register("Nhoque", null, SMALL, LARGE, Set.of(), List.of(new Accompaniment("Queijo", null)));
+
+        assertEquals(2, service.get(id).getAccompaniments().size());
+        assertEquals(List.of("Batata palha", "Queijo"), service.accompanimentNames());
+
+        List<Accompaniment> changed = List.of(new Accompaniment("batata palha", null),
+                new Accompaniment("Queijo", new BigDecimal("4.50")));
+        service.update(id, "Strogonoff", null, SMALL, LARGE, Set.of(), changed);
+        assertEquals(changed, service.get(id).getAccompaniments());
+
+        service.update(id, "Strogonoff", null, SMALL, LARGE, Set.of(), List.of());
+        assertTrue(service.list().getLast().getAccompaniments().isEmpty());
     }
 }

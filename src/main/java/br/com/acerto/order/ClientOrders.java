@@ -185,7 +185,8 @@ public class ClientOrders {
                 ? EnumSet.noneOf(DishOption.class)
                 : EnumSet.copyOf(offering.getDish().getOptions());
         return new CustomerMenu.Offering(offering.getId(), offering.getDish().getName(),
-                offering.getDish().getDescription(), offering.getSaleMode(), options, List.copyOf(choices));
+                offering.getDish().getDescription(), offering.getSaleMode(), options,
+                offering.getDish().getAccompaniments(), List.copyOf(choices));
     }
 
     /** The customer's orders of the last {@value #HISTORY_DAYS} days and the coming ones, latest first. */

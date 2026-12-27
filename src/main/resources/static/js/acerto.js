@@ -51,12 +51,17 @@ function setUpConditionalPart(part) {
     update();
 }
 
-/** data-order-item: shows only the options that the chosen dish allows. */
+/** data-order-item: shows only the options and the accompaniments of the chosen dish. */
 function setUpOrderItem(item) {
     const dish = item.querySelector("select");
     const update = () => {
         const allowed = (dish.selectedOptions[0]?.dataset.options ?? "").split(" ");
-        item.querySelectorAll('input[type="checkbox"]').forEach((box) => {
+        const offering = dish.value.split(":")[0];
+        item.querySelectorAll("[data-offering]").forEach((group) => {
+            group.hidden = group.dataset.offering !== offering;
+            group.querySelectorAll("input").forEach((input) => { input.disabled = group.hidden; });
+        });
+        item.querySelectorAll('[data-exclusive] input[type="checkbox"]').forEach((box) => {
             const available = allowed.includes(box.value);
             box.closest("label").hidden = !available;
             if (!available) {
@@ -117,6 +122,22 @@ function setUpCopyButton(button) {
     });
 }
 
+/** data-adds-row="template id" data-to="list id": appends a copy of the template with the next index. */
+function setUpRowAdder(button) {
+    const template = document.getElementById(button.dataset.addsRow);
+    const list = document.getElementById(button.dataset.to);
+    let index = list.querySelectorAll(".row").length;
+    button.addEventListener("click", () => {
+        const row = template.content.firstElementChild.cloneNode(true);
+        row.querySelectorAll("[name]").forEach((input) => {
+            input.name = input.name.replace("{index}", index);
+        });
+        index += 1;
+        list.append(row);
+        row.querySelector("input").focus();
+    });
+}
+
 // "pageshow" runs after the browser restores what was typed, also when going back to a page.
 window.addEventListener("pageshow", (event) => {
     if (event.persisted) {
@@ -128,5 +149,6 @@ window.addEventListener("pageshow", (event) => {
     document.querySelectorAll("[data-order-item]").forEach(setUpOrderItem);
     document.querySelectorAll("[data-opens-dialog]").forEach(setUpDialogOpener);
     document.querySelectorAll("dialog").forEach(setUpDialog);
+    document.querySelectorAll("[data-adds-row]").forEach(setUpRowAdder);
     document.querySelectorAll("[data-copies]").forEach(setUpCopyButton);
 });

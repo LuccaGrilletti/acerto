@@ -2,6 +2,7 @@ package br.com.acerto.clientarea;
 
 import br.com.acerto.menu.DishOption;
 import br.com.acerto.menu.MealSize;
+import br.com.acerto.order.AccompanimentPicks;
 import br.com.acerto.order.CustomerMenu;
 import br.com.acerto.order.OrderLine;
 import jakarta.validation.constraints.AssertTrue;
@@ -36,6 +37,7 @@ public class CustomerOrderForm {
     public static class Row {
         private Integer quantity = 0;
         private Set<DishOption> options = EnumSet.noneOf(DishOption.class);
+        private AccompanimentPicks accompaniments = new AccompanimentPicks();
 
         boolean isChosen() {
             return quantity != null && quantity > 0;
@@ -88,7 +90,8 @@ public class CustomerOrderForm {
                     OrderLine line = parse(entry.getKey());
                     Row row = entry.getValue();
                     return new OrderLine(line.offeringId(), line.size(),
-                            row.getOptions() == null ? Set.of() : row.getOptions(), row.getQuantity());
+                            row.getOptions() == null ? Set.of() : row.getOptions(), row.getQuantity(),
+                            row.getAccompaniments().without(), row.getAccompaniments().extras());
                 })
                 .toList();
     }

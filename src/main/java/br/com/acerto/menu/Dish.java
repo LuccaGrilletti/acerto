@@ -7,9 +7,14 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -53,20 +58,30 @@ public class Dish {
     @Getter(AccessLevel.NONE)
     private Set<DishOption> options = new HashSet<>();
 
+    @ElementCollection
+    @CollectionTable(name = "dish_accompaniments", joinColumns = @JoinColumn(name = "dish_id"))
+    @Getter(AccessLevel.NONE)
+    private Set<Accompaniment> accompaniments = new HashSet<>();
+
     private Dish(String name, String description, BigDecimal priceSmall, BigDecimal priceLarge,
-                 Set<DishOption> options) {
-        apply(name, description, priceSmall, priceLarge, options);
+                 Set<DishOption> options, Collection<Accompaniment> accompaniments) {
+        apply(name, description, priceSmall, priceLarge, options, accompaniments);
         this.active = true;
     }
 
     public static Dish create(String name, String description, BigDecimal priceSmall, BigDecimal priceLarge,
                               Set<DishOption> options) {
-        return new Dish(name, description, priceSmall, priceLarge, options);
+        return create(name, description, priceSmall, priceLarge, options, List.of());
+    }
+
+    public static Dish create(String name, String description, BigDecimal priceSmall, BigDecimal priceLarge,
+                              Set<DishOption> options, Collection<Accompaniment> accompaniments) {
+        return new Dish(name, description, priceSmall, priceLarge, options, accompaniments);
     }
 
     public void update(String name, String description, BigDecimal priceSmall, BigDecimal priceLarge,
-                       Set<DishOption> options) {
-        apply(name, description, priceSmall, priceLarge, options);
+                       Set<DishOption> options, Collection<Accompaniment> accompaniments) {
+        apply(name, description, priceSmall, priceLarge, options, accompaniments);
     }
 
     public void deactivate() {
@@ -85,6 +100,18 @@ public class Dish {
         return options.contains(option);
     }
 
+    /** The ones that come with the dish first, then the extras, by name. */
+    public List<Accompaniment> getAccompaniments() {
+        return accompaniments.stream()
+                .sorted(Comparator.comparing(Accompaniment::included).reversed()
+                        .thenComparing(Accompaniment::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    public Optional<Accompaniment> accompaniment(String name) {
+        return accompaniments.stream().filter(a -> a.name().equals(name)).findFirst();
+    }
+
     public BigDecimal priceFor(MealSize size) {
         return switch (size) {
             case SMALL -> priceSmall;
@@ -94,7 +121,7 @@ public class Dish {
 
     /** Validates everything first, so a rejected update leaves the dish untouched. */
     private void apply(String name, String description, BigDecimal priceSmall, BigDecimal priceLarge,
-                       Set<DishOption> options) {
+                       Set<DishOption> options, Collection<Accompaniment> accompaniments) {
         String validName = requireName(name);
         String validDescription = normalizeDescription(description);
         BigDecimal validSmall = requirePrice(priceSmall, "Small price");
@@ -105,6 +132,11 @@ public class Dish {
         Set<DishOption> validOptions = options == null || options.isEmpty()
                 ? EnumSet.noneOf(DishOption.class)
                 : EnumSet.copyOf(options);
+        if (accompaniments.stream().map(a -> a.name().toLowerCase(Locale.ROOT)).distinct().count()
+                != accompaniments.size()) {
+            throw new IllegalArgumentException("Accompaniment names must not repeat");
+        }
+        Set<Accompaniment> validAccompaniments = Set.copyOf(accompaniments);
 
         this.name = validName;
         this.description = validDescription;
@@ -112,6 +144,8 @@ public class Dish {
         this.priceLarge = validLarge;
         this.options.clear();
         this.options.addAll(validOptions);
+        this.accompaniments.clear();
+        this.accompaniments.addAll(validAccompaniments);
     }
 
     private static String requireName(String name) {

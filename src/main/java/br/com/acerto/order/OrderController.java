@@ -174,6 +174,7 @@ public class OrderController {
     private String showForm(LocalDate date, Model model) {
         model.addAttribute("availability", date == null ? List.of() : orderService.availabilityOn(date));
         model.addAttribute("clients", clientService.list().stream().filter(Client::isActive).toList());
+        model.addAttribute("noPicks", new AccompanimentPicks());
         model.addAttribute("sizes", MealSize.values());
         model.addAttribute("dishOptions", DishOption.values());
         model.addAttribute("paymentMethods", PaymentMethod.values());

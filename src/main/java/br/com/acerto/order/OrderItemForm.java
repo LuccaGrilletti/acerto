@@ -20,6 +20,7 @@ public class OrderItemForm {
     private String choice;
     private Integer quantity = 1;
     private Set<DishOption> options = EnumSet.noneOf(DishOption.class);
+    private AccompanimentPicks accompaniments = new AccompanimentPicks();
 
     static OrderItemForm copyOf(OrderItem item) {
         OrderItemForm row = new OrderItemForm();
@@ -28,11 +29,17 @@ public class OrderItemForm {
         row.setOptions(item.getOptions().isEmpty()
                 ? EnumSet.noneOf(DishOption.class)
                 : EnumSet.copyOf(item.getOptions()));
+        row.setAccompaniments(AccompanimentPicks.of(item));
         return row;
     }
 
     public boolean isFilled() {
         return choice != null && !choice.isBlank();
+    }
+
+    /** Whether the row is for this offering, in any size. */
+    public boolean isFor(UUID offeringId) {
+        return isFilled() && choice.startsWith(offeringId + ":");
     }
 
     /** Validation rule (bean property "choiceValid"): a filled row must name a real offering and size. */
@@ -56,7 +63,7 @@ public class OrderItemForm {
     OrderLine toLine() {
         String[] parts = parse();
         return new OrderLine(UUID.fromString(parts[0]), MealSize.valueOf(parts[1]),
-                options == null ? Set.of() : options, quantity);
+                options == null ? Set.of() : options, quantity, accompaniments.without(), accompaniments.extras());
     }
 
     private String[] parse() {
