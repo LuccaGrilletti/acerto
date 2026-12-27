@@ -93,11 +93,14 @@ class ClientControllerTest {
     @DisplayName("Shows an access link just issued, with its expiry")
     void showsIssuedLink() throws Exception {
         when(clientService.list()).thenReturn(List.of(client("Jane Doe", "11999990000")));
-        ShownLink link = new ShownLink(ID, "http://localhost/access/tok3n", LocalDateTime.of(2026, 12, 21, 10, 0), false);
+        ShownLink link = new ShownLink("Jane Doe", "http://localhost/access/tok3n",
+                LocalDateTime.of(2026, 12, 21, 10, 0), false, "https://wa.me/5511999990000?text=Oi");
 
         mvc.perform(get("/admin/clients").flashAttr("accessLink", link))
                 .andExpect(content().string(containsString("value=\"http://localhost/access/tok3n\"")))
-                .andExpect(content().string(containsString("21/12/2026 10:00")));
+                .andExpect(content().string(containsString("21/12/2026 10:00")))
+                .andExpect(content().string(containsString("data-copies=\"access-link\"")))
+                .andExpect(content().string(containsString("href=\"https://wa.me/5511999990000?text=Oi\"")));
     }
 
     @Test

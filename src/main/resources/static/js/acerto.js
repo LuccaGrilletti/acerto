@@ -90,6 +90,33 @@ function setUpDialog(dialog) {
     }
 }
 
+/**
+ * data-copies="id": copies that field and says so on the button for a moment. The clipboard API
+ * needs HTTPS (or localhost); without it, the older command copies the selected text.
+ */
+function setUpCopyButton(button) {
+    const field = document.getElementById(button.dataset.copies);
+    const label = button.textContent;
+    let timer;
+    button.setAttribute("aria-live", "polite");
+    button.addEventListener("click", async () => {
+        let copied;
+        try {
+            await navigator.clipboard.writeText(field.value);
+            copied = true;
+        } catch {
+            field.focus();
+            field.select();
+            copied = document.execCommand("copy");
+        }
+        if (copied) {
+            button.textContent = button.dataset.copiedLabel;
+            clearTimeout(timer);
+            timer = setTimeout(() => { button.textContent = label; }, 2500);
+        }
+    });
+}
+
 // "pageshow" runs after the browser restores what was typed, also when going back to a page.
 window.addEventListener("pageshow", (event) => {
     if (event.persisted) {
@@ -101,4 +128,5 @@ window.addEventListener("pageshow", (event) => {
     document.querySelectorAll("[data-order-item]").forEach(setUpOrderItem);
     document.querySelectorAll("[data-opens-dialog]").forEach(setUpDialogOpener);
     document.querySelectorAll("dialog").forEach(setUpDialog);
+    document.querySelectorAll("[data-copies]").forEach(setUpCopyButton);
 });

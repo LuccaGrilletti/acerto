@@ -12,13 +12,20 @@
         <th:block th:replace="~{fragments/layout :: flash}"></th:block>
 
         <article th:if="${accessLink}">
+            <header>
+                <strong th:text="${accessLink.clientName}">Nome</strong>
+            </header>
             <label>
                 <span th:text="${accessLink.passwordReset} ? 'Link para definir uma nova senha' : 'Link de acesso para o cliente criar o login'">
                     Link de acesso</span>
-                <input type="text" readonly th:value="${accessLink.url}">
+                <input type="text" id="access-link" readonly th:value="${accessLink.url}">
             </label>
-            <small th:text="|Envie pelo WhatsApp. Ele funciona uma vez e vale até ${#temporals.format(accessLink.expiresAt, 'dd/MM/yyyy HH:mm')}. Gerar outro invalida este.|">
-                Validade</small>
+            <p>
+                <a role="button" th:href="${accessLink.whatsAppUrl}" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>
+            </p>
+            <button type="button" class="outline" data-copies="access-link" data-copied-label="Link copiado">Copiar link</button>
+            <p><small th:text="|Funciona uma vez e vale até ${#temporals.format(accessLink.expiresAt, 'dd/MM/yyyy HH:mm')}. Gerar outro invalida este.|">
+                Validade</small></p>
         </article>
 
         <p><a role="button" th:href="@{/admin/clients/new}">Novo cliente</a></p>
