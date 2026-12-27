@@ -429,18 +429,38 @@ class ClientOrderPlacementIntegrationTest {
         assertEquals(2, clientOrders.menuFor(jane, MONDAY).offerings().size());
     }
 
+    private List<LocalDate> orderableDates(UUID client) {
+        return clientOrders.orderableDays(client).stream().map(OrderableDay::date).toList();
+    }
+
+    @Test
+    @DisplayName("Each day lists the dishes still taking orders, marking the sold out ones")
+    void orderableDaysListDishes() {
+        asClient(jane);
+        List<OrderableDay.DayDish> monday = clientOrders.orderableDays(jane).getFirst().dishes();
+        assertEquals(clientOrders.menuFor(jane, MONDAY).offerings().stream().map(CustomerMenu.Offering::dishName).toList(),
+                monday.stream().map(OrderableDay.DayDish::name).toList());
+        assertTrue(monday.stream().noneMatch(OrderableDay.DayDish::soldOut));
+
+        jdbc.update("UPDATE menu_offerings SET small_quantity = 0, large_quantity = 0 "
+                + "WHERE offering_date = ? AND sale_mode = 'STOCK'", MONDAY);
+
+        assertTrue(clientOrders.orderableDays(jane).getFirst().dishes().stream()
+                .allMatch(OrderableDay.DayDish::soldOut));
+    }
+
     @Test
     @DisplayName("Lists the days that still take orders, from today on")
     void orderableDays() {
         asClient(jane);
-        assertEquals(List.of(MONDAY, TUESDAY), clientOrders.orderableDays(jane));
+        assertEquals(List.of(MONDAY, TUESDAY), orderableDates(jane));
 
         // Monday's stock closes at 20:00; Tuesday's pre-order is still open until 23:59.
         clock.set(MONDAY.atTime(20, 0));
-        assertEquals(List.of(TUESDAY), clientOrders.orderableDays(jane));
+        assertEquals(List.of(TUESDAY), orderableDates(jane));
 
         clock.set(MONDAY.atTime(23, 59));
-        assertEquals(List.of(), clientOrders.orderableDays(jane));
+        assertEquals(List.of(), orderableDates(jane));
     }
 
     @Test
@@ -453,7 +473,7 @@ class ClientOrderPlacementIntegrationTest {
         menuService.addStockOffering(draft, MONDAY.plusWeeks(1), dish, 5, 5);
         asClient(jane);
 
-        assertEquals(List.of(MONDAY, TUESDAY), clientOrders.orderableDays(jane));
+        assertEquals(List.of(MONDAY, TUESDAY), orderableDates(jane));
         assertTrue(clientOrders.menuFor(jane, MONDAY.plusWeeks(1)).isEmpty());
     }
 }

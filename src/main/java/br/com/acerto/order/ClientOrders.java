@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -62,15 +63,20 @@ public class ClientOrders {
     private record Checked(List<OrderItem> items, BigDecimal total, BigDecimal balance) {
     }
 
-    /** The days, from today on, with at least one offering still taking customer orders. */
+    /** The days, from today on, with at least one offering still taking customer orders, and those dishes. */
     @Transactional(readOnly = true)
-    public List<LocalDate> orderableDays(UUID clientId) {
+    public List<OrderableDay> orderableDays(UUID clientId) {
         CustomerOrderingPolicy policy = settings.current();
         LocalDateTime now = LocalDateTime.now(clock);
-        return offerings.findOrderableFrom(now.toLocalDate()).stream()
+        List<MenuOffering> open = offerings.findOrderableFrom(now.toLocalDate()).stream()
                 .filter(offering -> now.isBefore(closesAt(offering, policy)))
-                .map(MenuOffering::getDate)
-                .distinct()
+                .toList();
+        Map<LocalDate, List<OrderableDay.DayDish>> dishes = placer.availabilityOf(open).stream()
+                .collect(Collectors.groupingBy(available -> available.offering().getDate(), TreeMap::new,
+                        Collectors.mapping(available -> new OrderableDay.DayDish(
+                                available.offering().getDish().getName(), available.isSoldOut()), Collectors.toList())));
+        return dishes.entrySet().stream()
+                .map(day -> new OrderableDay(day.getKey(), day.getValue()))
                 .toList();
     }
 

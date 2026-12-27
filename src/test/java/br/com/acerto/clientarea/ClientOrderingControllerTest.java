@@ -15,6 +15,7 @@ import br.com.acerto.order.Order;
 import br.com.acerto.order.OrderItem;
 import br.com.acerto.order.OrderLine;
 import br.com.acerto.order.OrderPreview;
+import br.com.acerto.order.OrderableDay;
 import br.com.acerto.order.OrderRule;
 import br.com.acerto.order.OrderRuleException;
 import org.junit.jupiter.api.DisplayName;
@@ -109,14 +110,20 @@ class ClientOrderingControllerTest {
             new OrderLine(NHOQUE, MealSize.LARGE, Set.of(DishOption.WITHOUT_BEANS), 2));
 
     @Test
-    @DisplayName("Lists the days that take orders, or says there are none")
+    @DisplayName("Lists the days that take orders with their dishes, or says there are none")
     void listsDays() throws Exception {
-        when(clientOrders.orderableDays(JANE_ID)).thenReturn(List.of(MONDAY, TUESDAY));
+        when(clientOrders.orderableDays(JANE_ID)).thenReturn(List.of(
+                new OrderableDay(MONDAY, List.of(new OrderableDay.DayDish("Nhoque", true),
+                        new OrderableDay.DayDish("Panqueca", false))),
+                new OrderableDay(TUESDAY, List.of(new OrderableDay.DayDish("Feijoada", false)))));
         mvc.perform(get("/client/order").with(user(JANE)))
                 .andExpect(status().isOk())
                 .andExpect(view().name("clientarea/order-days"))
                 .andExpect(content().string(containsString("href=\"/client/order/2026-12-21\"")))
-                .andExpect(content().string(containsString("terça-feira, 22/12")))
+                .andExpect(content().string(containsString("terça-feira (22/12)")))
+                .andExpect(content().string(containsString("Nhoque (esgotado)</small>")))
+                .andExpect(content().string(containsString("Panqueca</small>")))
+                .andExpect(content().string(containsString("Feijoada</small>")))
                 .andExpect(content().string(containsString("href=\"/client/order\" aria-current=\"page\"")));
 
         when(clientOrders.orderableDays(JANE_ID)).thenReturn(List.of());

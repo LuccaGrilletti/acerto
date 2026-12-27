@@ -15,8 +15,11 @@
             <p>Para qual dia?</p>
             <ul class="links">
                 <li th:each="day : ${days}">
-                    <a th:href="@{/client/order/{date}(date=${day})}"><strong
-                            th:text="${#temporals.format(day, 'EEEE, dd/MM')}">segunda-feira, 21/12</strong></a>
+                    <a th:href="@{/client/order/{date}(date=${day.date})}">
+                        <strong th:text="${#temporals.format(day.date, 'EEEE (dd/MM)')}">segunda-feira (21/12)</strong>
+                        <small th:each="dish : ${day.dishes}"
+                               th:text="|${dish.name}${dish.soldOut ? ' (esgotado)' : ''}|">Nhoque</small>
+                    </a>
                 </li>
             </ul>
         </th:block>
