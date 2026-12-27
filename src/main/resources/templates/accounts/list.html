@@ -9,31 +9,25 @@
     <main>
         <h1>Contas dos clientes</h1>
 
-        <p>A receber: <strong th:text="|R$ ${#numbers.formatDecimal(totalOwed, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong></p>
+        <p class="balance">A receber <strong th:text="|R$ ${#numbers.formatDecimal(totalOwed, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong></p>
 
         <p th:if="${#lists.isEmpty(summaries)}">Nenhum cliente cadastrado.</p>
 
-        <table th:unless="${#lists.isEmpty(summaries)}">
-            <thead>
-                <tr>
-                    <th>Cliente</th>
-                    <th>Situação</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr th:each="summary : ${summaries}">
-                    <td>
-                        <a th:href="@{/admin/accounts/{id}(id=${summary.client.id})}" th:text="${summary.client.name}">Nome</a>
-                        <small th:unless="${summary.client.active}">(inativo)</small>
-                    </td>
-                    <td th:switch="${summary.balance.signum()}">
-                        <span th:case="1" th:text="|Deve R$ ${#numbers.formatDecimal(summary.balance, 1, 'POINT', 2, 'COMMA')}|">Deve</span>
-                        <span th:case="-1" th:text="|Crédito de R$ ${#numbers.formatDecimal(summary.balance.abs(), 1, 'POINT', 2, 'COMMA')}|">Crédito</span>
-                        <span th:case="*">Em dia</span>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+        <ul th:unless="${#lists.isEmpty(summaries)}" class="links">
+            <li th:each="summary : ${summaries}">
+                <a th:href="@{/admin/accounts/{id}(id=${summary.client.id})}" class="split">
+                    <span>
+                        <strong th:text="${summary.client.name}">Nome</strong>
+                        <small th:unless="${summary.client.active}">Inativo</small>
+                    </span>
+                    <th:block th:switch="${summary.balance.signum()}">
+                        <span th:case="1" class="tag waiting" th:text="|Deve R$ ${#numbers.formatDecimal(summary.balance, 1, 'POINT', 2, 'COMMA')}|">Deve</span>
+                        <span th:case="-1" class="tag settled" th:text="|Crédito de R$ ${#numbers.formatDecimal(summary.balance.abs(), 1, 'POINT', 2, 'COMMA')}|">Crédito</span>
+                        <span th:case="*" class="tag">Em dia</span>
+                    </th:block>
+                </a>
+            </li>
+        </ul>
     </main>
 </body>
 </html>

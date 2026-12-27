@@ -36,7 +36,7 @@
             <header>
                 <strong th:text="${client.name}">Nome</strong>
                 <br>
-                <small th:text="${client.active} ? 'Ativo' : 'Inativo'">Ativo</small>
+                <small class="tag" th:classappend="${client.active} ? 'settled'" th:text="${client.active} ? 'Ativo' : 'Inativo'">Ativo</small>
             </header>
 
             <p>

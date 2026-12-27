@@ -10,7 +10,7 @@
         <hgroup>
             <h1 th:text="|Cardápio de ${#temporals.format(menu.weekStart, 'dd/MM')} a ${#temporals.format(menu.weekEnd, 'dd/MM/yyyy')}|">
                 Cardápio</h1>
-            <p th:text="${menu.status.label}">Rascunho</p>
+            <p><span class="tag" th:classappend="${menu.draft} ? 'waiting' : 'settled'" th:text="${menu.status.label}">Rascunho</span></p>
         </hgroup>
 
         <th:block th:replace="~{fragments/layout :: flash}"></th:block>

@@ -60,17 +60,15 @@
                 <strong th:text="${clientNames.get(order.clientId)}">Cliente</strong>
                 <br>
                 <small>
-                    <span th:text="${order.paidOnTheSpot} ? 'Pago na hora' : 'Anotado na conta'">Pago na hora</span>
+                    <span class="tag" th:classappend="${order.paidOnTheSpot} ? 'settled'" th:text="${order.paidOnTheSpot} ? 'Pago na hora' : 'Anotado na conta'">Pago na hora</span>
                     <th:block th:if="${cancellation}">
-                        &middot;
-                        <strong th:if="${cancellation.cancelledBy.name() == 'CLIENT'}">Cancelado pelo cliente</strong>
+                        <strong th:if="${cancellation.cancelledBy.name() == 'CLIENT'}" class="tag">Cancelado pelo cliente</strong>
                         <th:block th:unless="${cancellation.cancelledBy.name() == 'CLIENT'}">
-                            <strong>Cancelado</strong>: <span th:text="${cancellation.reason}">motivo</span>
+                            <strong class="tag">Cancelado</strong> <span th:text="${cancellation.reason}">motivo</span>
                         </th:block>
                     </th:block>
                     <th:block th:if="${pickup}">
-                        &middot;
-                        <span th:text="${pickup.confirmedBy.name() == 'CLIENT'} ? 'Retirado (confirmado pelo cliente)' : 'Retirado (confirmado pela casa)'">Retirado</span>
+                        <span class="tag settled" th:text="${pickup.confirmedBy.name() == 'CLIENT'} ? 'Retirado (confirmado pelo cliente)' : 'Retirado (confirmado pela casa)'">Retirado</span>
                     </th:block>
                 </small>
             </header>
