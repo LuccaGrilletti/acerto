@@ -52,7 +52,7 @@ class ProductionLineTest {
                         item(MealSize.SMALL, 2, DishOption.PROTEIN_ONLY))), NAMES);
 
         assertEquals(List.of(
-                new ProductionLine("Strogonoff", MealSize.SMALL, List.of("Só mistura"),
+                new ProductionLine("Strogonoff", MealSize.SMALL, List.of("Só prato principal"),
                         List.of(new ProductionLine.Buyer("Jane Doe", 2))),
                 new ProductionLine("Strogonoff", MealSize.LARGE, List.of(),
                         List.of(new ProductionLine.Buyer("John Doe", 1))),

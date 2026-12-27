@@ -6,7 +6,7 @@ package br.com.acerto.menu;
 public enum DishOption {
 
     WITHOUT_BEANS("Sem feijão"),
-    PROTEIN_ONLY("Só mistura");
+    PROTEIN_ONLY("Só prato principal");
 
     private final String label;
 
