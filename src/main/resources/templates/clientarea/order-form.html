@@ -29,7 +29,7 @@
                     <small th:if="${offering.description}" th:text="${offering.description}">Ao sugo</small>
                 </header>
 
-                <fieldset class="size" data-exclusive th:each="choice : ${offering.choices}"
+                <fieldset class="size" th:each="choice : ${offering.choices}"
                           th:with="key=|${offering.id}:${choice.size}|">
                     <legend>
                         <span th:text="|Tamanho ${choice.size.label}|">Tamanho G</span>
@@ -53,10 +53,15 @@
                             <input type="number" min="0" inputmode="numeric"
                                    th:max="${choice.remaining}" th:field="*{rows[__${key}__].quantity}">
                         </label>
-                        <label th:each="option : ${offering.options}">
-                            <input type="checkbox" th:field="*{rows[__${key}__].options}" th:value="${option}">
-                            <span th:text="${option.label}">Sem feijão</span>
-                        </label>
+                        <div th:unless="${#lists.isEmpty(offering.accompaniments)}" class="choices">
+                            <th:block th:replace="~{fragments/accompaniments :: boxes(|rows[${key}].accompaniments|, ${form.rows.get(key).accompaniments}, ${offering.accompaniments})}"></th:block>
+                        </div>
+                        <div class="choices" data-exclusive>
+                            <label th:each="option : ${offering.options}">
+                                <input type="checkbox" th:field="*{rows[__${key}__].options}" th:value="${option}">
+                                <span th:text="${option.label}">Sem feijão</span>
+                            </label>
+                        </div>
                     </th:block>
                 </fieldset>
             </article>

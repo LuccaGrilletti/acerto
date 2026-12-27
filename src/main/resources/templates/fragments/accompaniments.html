@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<body>
+    <!--
+        The boxes of an order row. "field" is the path of its AccompanimentPicks and "picks" its value.
+        What comes with the dish also goes in a hidden field: see AccompanimentPicks.
+    -->
+    <th:block th:fragment="boxes(field, picks, accompaniments)">
+        <th:block th:each="accompaniment : ${accompaniments}">
+            <input th:if="${accompaniment.included()}" type="hidden" th:name="|${field}.shown|" th:value="${accompaniment.name()}">
+            <label>
+                <input type="checkbox" th:name="|${field}.chosen|" th:value="${accompaniment.name()}"
+                       th:checked="${picks.has(accompaniment)}">
+                <span th:text="${accompaniment.name()}">Batata palha</span>
+                <small th:unless="${accompaniment.included()}"
+                       th:text="|+ R$ ${#numbers.formatDecimal(accompaniment.price(), 1, 'POINT', 2, 'COMMA')}|">+ R$ 3,00</small>
+            </label>
+        </th:block>
+    </th:block>
+</body>
+</html>

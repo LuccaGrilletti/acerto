@@ -58,7 +58,7 @@ class OrderPlacer {
         }
         List<OrderItem> items = lines.stream()
                 .map(line -> OrderItem.of(offerings.get(line.offeringId()), line.size(), line.options(),
-                        line.quantity()))
+                        line.quantity(), line.without(), line.extras()))
                 .toList();
         Order.checkItems(deliveryDate, items);
         return items;

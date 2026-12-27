@@ -33,6 +33,12 @@
                 <small th:each="option : ${allOptions}" th:if="${dish.allows(option)}" class="tag" th:text="${option.label}">Sem feijão</small>
             </p>
 
+            <p th:unless="${#lists.isEmpty(dish.accompaniments)}">
+                Acompanhamentos:
+                <small th:each="accompaniment : ${dish.accompaniments}" class="tag"
+                       th:text="|${accompaniment.name()}${accompaniment.included() ? '' : ' + R$ ' + #numbers.formatDecimal(accompaniment.price(), 1, 'POINT', 2, 'COMMA')}|">Batata palha</small>
+            </p>
+
             <footer>
                 <a th:href="@{/admin/dishes/{id}/edit(id=${dish.id})}">Editar</a>
                 <form th:if="${dish.active}"

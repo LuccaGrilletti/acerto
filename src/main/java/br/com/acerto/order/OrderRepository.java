@@ -14,11 +14,11 @@ import java.util.UUID;
 
 interface OrderRepository extends JpaRepository<Order, UUID> {
 
-    /** Loads items and their options in the same query, since the day's list renders all of them. */
-    @EntityGraph(attributePaths = {"items", "items.options"})
+    /** Loads items with their options and accompaniments in the same query, since the day's list renders all of them. */
+    @EntityGraph(attributePaths = {"items", "items.options", "items.accompaniments"})
     List<Order> findByDeliveryDateOrderByPlacedAt(LocalDate deliveryDate);
 
-    @EntityGraph(attributePaths = {"items", "items.options"})
+    @EntityGraph(attributePaths = {"items", "items.options", "items.accompaniments"})
     Optional<Order> findWithItemsById(UUID id);
 
     /**
@@ -30,12 +30,12 @@ interface OrderRepository extends JpaRepository<Order, UUID> {
     Optional<Order> lockById(@Param("id") UUID id);
 
     /** A customer's orders delivered on or after {@code from}, most recent day first. */
-    @EntityGraph(attributePaths = {"items", "items.options"})
+    @EntityGraph(attributePaths = {"items", "items.options", "items.accompaniments"})
     List<Order> findByClientIdAndDeliveryDateGreaterThanEqualOrderByDeliveryDateDescPlacedAtDesc(UUID clientId,
                                                                                                 LocalDate from);
 
     /** Orders up to {@code lastDay} with neither a cancellation nor a pickup: the admin's queue. */
-    @EntityGraph(attributePaths = {"items", "items.options"})
+    @EntityGraph(attributePaths = {"items", "items.options", "items.accompaniments"})
     @Query("""
             select o from CustomerOrder o
             where o.deliveryDate <= :lastDay

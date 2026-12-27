@@ -9,9 +9,11 @@ import org.hibernate.annotations.Immutable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -51,9 +53,13 @@ public class Order {
     @Column(name = "placed_by", nullable = false, length = 10)
     private OrderActor placedBy;
 
+    /**
+     * A set, not a list: items are fetched together with their own collections, and the repeated rows
+     * of that join would repeat the items of a list, and so the total.
+     */
     @OneToMany(mappedBy = "order", cascade = CascadeType.PERSIST)
     @Getter(AccessLevel.NONE)
-    private List<OrderItem> items = new ArrayList<>();
+    private Set<OrderItem> items = new LinkedHashSet<>();
 
     private Order(UUID clientId, LocalDate deliveryDate, List<OrderItem> items, UUID chargeEntryId,
                   UUID paymentEntryId, OrderActor placedBy, LocalDateTime placedAt) {
@@ -71,7 +77,7 @@ public class Order {
 
     /**
      * Places an order whose items were already validated and whose charge (and payment, if any)
-     * were already appended to the ledger for {@link #totalOf(List)}.
+     * were already appended to the ledger for {@link #totalOf(Collection)}.
      */
     public static Order place(UUID clientId, LocalDate deliveryDate, List<OrderItem> items, UUID chargeEntryId,
                               UUID paymentEntryId, OrderActor placedBy, LocalDateTime now) {
@@ -92,7 +98,7 @@ public class Order {
         }
     }
 
-    public static BigDecimal totalOf(List<OrderItem> items) {
+    public static BigDecimal totalOf(Collection<OrderItem> items) {
         return items.stream().map(OrderItem::getSubtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
@@ -104,7 +110,11 @@ public class Order {
         return paymentEntryId != null;
     }
 
+    /** By dish and size, so an order always reads the same way. Sorted here: the database order is the orders'. */
     public List<OrderItem> getItems() {
-        return Collections.unmodifiableList(items);
+        return items.stream()
+                .sorted(Comparator.comparing(OrderItem::getDishName).thenComparing(OrderItem::getSize)
+                        .thenComparing(item -> String.join(", ", item.getDetails())))
+                .toList();
     }
 }

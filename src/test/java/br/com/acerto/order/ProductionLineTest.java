@@ -52,11 +52,11 @@ class ProductionLineTest {
                         item(MealSize.SMALL, 2, DishOption.PROTEIN_ONLY))), NAMES);
 
         assertEquals(List.of(
-                new ProductionLine("Strogonoff", MealSize.SMALL, List.of(DishOption.PROTEIN_ONLY),
+                new ProductionLine("Strogonoff", MealSize.SMALL, List.of("Só mistura"),
                         List.of(new ProductionLine.Buyer("Jane Doe", 2))),
                 new ProductionLine("Strogonoff", MealSize.LARGE, List.of(),
                         List.of(new ProductionLine.Buyer("John Doe", 1))),
-                new ProductionLine("Strogonoff", MealSize.LARGE, List.of(DishOption.WITHOUT_BEANS),
+                new ProductionLine("Strogonoff", MealSize.LARGE, List.of("Sem feijão"),
                         List.of(new ProductionLine.Buyer("Jane Doe", 2), new ProductionLine.Buyer("John Doe", 1)))),
                 lines);
         assertEquals(3, lines.getLast().quantity());

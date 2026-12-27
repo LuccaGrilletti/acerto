@@ -4,6 +4,7 @@ import br.com.acerto.auth.AuthenticatedUser;
 import br.com.acerto.auth.Role;
 import br.com.acerto.auth.SecurityConfig;
 import br.com.acerto.menu.Dish;
+import br.com.acerto.menu.Accompaniment;
 import br.com.acerto.menu.DishOption;
 import br.com.acerto.menu.MealSize;
 import br.com.acerto.menu.MenuOffering;
@@ -82,12 +83,13 @@ class ClientOrderingControllerTest {
     private static CustomerMenu mondayMenu() {
         return new CustomerMenu(MONDAY, List.of(
                 new CustomerMenu.Offering(NHOQUE, "Nhoque", "Ao sugo", SaleMode.STOCK,
-                        EnumSet.of(DishOption.WITHOUT_BEANS), List.of(new CustomerMenu.Choice(MealSize.LARGE,
+                        EnumSet.of(DishOption.WITHOUT_BEANS), List.of(new Accompaniment("Queijo ralado", new BigDecimal("3")), new Accompaniment("Manjericão", null)),
+                        List.of(new CustomerMenu.Choice(MealSize.LARGE,
                         new BigDecimal("20.00"), new BigDecimal("25.00"), 7L, MONDAY.atTime(20, 0), true))),
-                new CustomerMenu.Offering(PANQUECA, "Panqueca", null, SaleMode.STOCK, Set.of(),
+                new CustomerMenu.Offering(PANQUECA, "Panqueca", null, SaleMode.STOCK, Set.of(), List.of(),
                         List.of(new CustomerMenu.Choice(MealSize.LARGE, new BigDecimal("22.00"), null, 0L,
                                 MONDAY.atTime(20, 0), true))),
-                new CustomerMenu.Offering(LASANHA, "Lasanha", null, SaleMode.STOCK, Set.of(),
+                new CustomerMenu.Offering(LASANHA, "Lasanha", null, SaleMode.STOCK, Set.of(), List.of(),
                         List.of(new CustomerMenu.Choice(MealSize.SMALL, new BigDecimal("24.00"), null, 3L,
                                 MONDAY.atTime(20, 0), false)))));
     }
@@ -158,7 +160,7 @@ class ClientOrderingControllerTest {
     @DisplayName("A pre-order shows its deadline instead of what is left")
     void showsPreOrderDeadline() throws Exception {
         when(clientOrders.menuFor(JANE_ID, TUESDAY)).thenReturn(new CustomerMenu(TUESDAY, List.of(
-                new CustomerMenu.Offering(LASANHA, "Lasanha", null, SaleMode.PRE_ORDER, Set.of(),
+                new CustomerMenu.Offering(LASANHA, "Lasanha", null, SaleMode.PRE_ORDER, Set.of(), List.of(),
                         List.of(new CustomerMenu.Choice(MealSize.LARGE, new BigDecimal("30.00"), null, null,
                                 MONDAY.atTime(23, 59), true))))));
 
@@ -171,7 +173,7 @@ class ClientOrderingControllerTest {
     @DisplayName("A day with nothing left to order shows no review button, and points to the other days")
     void nothingAvailable() throws Exception {
         when(clientOrders.menuFor(JANE_ID, MONDAY)).thenReturn(new CustomerMenu(MONDAY, List.of(
-                new CustomerMenu.Offering(NHOQUE, "Nhoque", null, SaleMode.STOCK, Set.of(),
+                new CustomerMenu.Offering(NHOQUE, "Nhoque", null, SaleMode.STOCK, Set.of(), List.of(),
                         List.of(new CustomerMenu.Choice(MealSize.LARGE, new BigDecimal("25.00"), null, 5L,
                                 MONDAY.atTime(20, 0), false))))));
 
@@ -189,6 +191,35 @@ class ClientOrderingControllerTest {
         mvc.perform(get("/client/order/2026-12-21").with(user(JANE)))
                 .andExpect(content().string(containsString("Não há cardápio para este dia.")))
                 .andExpect(content().string(not(containsString("Revisar pedido"))));
+    }
+
+    @Test
+    @DisplayName("What comes with the dish starts checked, an extra starts unchecked with its price")
+    void showsAccompaniments() throws Exception {
+        when(clientOrders.menuFor(JANE_ID, MONDAY)).thenReturn(mondayMenu());
+
+        mvc.perform(get("/client/order/2026-12-21").with(user(JANE)))
+                .andExpect(content().string(containsString("name=\"" + NHOQUE_G + ".accompaniments.shown\" value=\"Manjericão\"")))
+                .andExpect(content().string(containsString(
+                        "name=\"" + NHOQUE_G + ".accompaniments.chosen\" value=\"Manjericão\" checked=\"checked\"")))
+                .andExpect(content().string(containsString(
+                        "name=\"" + NHOQUE_G + ".accompaniments.chosen\" value=\"Queijo ralado\">")))
+                .andExpect(content().string(containsString("+ R$ 3,00")));
+    }
+
+    @Test
+    @DisplayName("Unchecking what was shown leaves it out, checking an extra adds it, and the review carries both")
+    void reviewsAccompaniments() throws Exception {
+        when(clientOrders.preview(JANE_ID, MONDAY, List.of(new OrderLine(NHOQUE, MealSize.LARGE, Set.of(), 1,
+                Set.of("Manjericão"), Set.of("Queijo ralado"))))).thenReturn(preview(BigDecimal.ZERO));
+
+        mvc.perform(post("/client/order/2026-12-21/review").with(user(JANE)).with(csrf())
+                        .param(NHOQUE_G + ".quantity", "1")
+                        .param(NHOQUE_G + ".accompaniments.shown", "Manjericão")
+                        .param(NHOQUE_G + ".accompaniments.chosen", "Queijo ralado"))
+                .andExpect(view().name("clientarea/order-review"))
+                .andExpect(content().string(containsString("name=\"" + NHOQUE_G + ".accompaniments.shown\" value=\"Manjericão\"")))
+                .andExpect(content().string(containsString("name=\"" + NHOQUE_G + ".accompaniments.chosen\" value=\"Queijo ralado\"")));
     }
 
     @Test

@@ -11,11 +11,15 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * One line of an order: a quantity of one offering in one size, with modifiers. The dish name and
@@ -68,7 +72,13 @@ public class OrderItem {
     @Getter(AccessLevel.NONE)
     private Set<DishOption> options = new HashSet<>();
 
-    private OrderItem(MenuOffering offering, Dish dish, MealSize size, Set<DishOption> options, int quantity) {
+    @ElementCollection
+    @CollectionTable(name = "order_item_accompaniments", joinColumns = @JoinColumn(name = "order_item_id"))
+    @Getter(AccessLevel.NONE)
+    private Set<AccompanimentChange> accompaniments = new HashSet<>();
+
+    private OrderItem(MenuOffering offering, Dish dish, MealSize size, Set<DishOption> options, int quantity,
+                      List<AccompanimentChange> accompaniments) {
         this.offering = offering;
         this.dishName = dish.getName();
         this.size = size;
@@ -77,10 +87,17 @@ public class OrderItem {
         BigDecimal fullPrice = dish.priceFor(size);
         this.listPrice = unitPrice.compareTo(fullPrice) != 0 ? fullPrice : null;
         this.options.addAll(options);
+        this.accompaniments.addAll(accompaniments);
     }
 
-    /** Validates the line against the offering and its dish, and snapshots name and price. */
+    /** The dish as it comes, with its own accompaniments and no extras. */
     public static OrderItem of(MenuOffering offering, MealSize size, Set<DishOption> options, int quantity) {
+        return of(offering, size, options, quantity, Set.of(), Set.of());
+    }
+
+    /** Validates the line against the offering and its dish, and snapshots names and prices. */
+    public static OrderItem of(MenuOffering offering, MealSize size, Set<DishOption> options, int quantity,
+                               Set<String> without, Set<String> extras) {
         if (offering == null || size == null) {
             throw new IllegalArgumentException("Offering and size are required");
         }
@@ -105,7 +122,18 @@ public class OrderItem {
                 throw new OrderRuleException(OrderRule.OPTION_NOT_ALLOWED, dish.getName() + " " + option.getLabel());
             }
         }
-        return new OrderItem(offering, dish, size, chosen, quantity);
+        List<AccompanimentChange> changes = new ArrayList<>();
+        without.forEach(name -> changes.add(change(dish, name, true)));
+        extras.forEach(name -> changes.add(change(dish, name, false)));
+        return new OrderItem(offering, dish, size, chosen, quantity, changes);
+    }
+
+    /** Only what comes with the dish can be left out, and only what has a price can be added. */
+    private static AccompanimentChange change(Dish dish, String name, boolean included) {
+        return dish.accompaniment(name)
+                .filter(accompaniment -> accompaniment.included() == included)
+                .map(accompaniment -> new AccompanimentChange(accompaniment.name(), accompaniment.price()))
+                .orElseThrow(() -> new OrderRuleException(OrderRule.ACCOMPANIMENT_CHANGED, dish.getName()));
     }
 
     public boolean isPromotional() {
@@ -113,7 +141,26 @@ public class OrderItem {
     }
 
     public BigDecimal getSubtotal() {
-        return unitPrice.multiply(BigDecimal.valueOf(quantity));
+        return unitPrice.add(getExtrasPrice()).multiply(BigDecimal.valueOf(quantity));
+    }
+
+    /** The added accompaniments of one meal, charged on top of the unit price. */
+    public BigDecimal getExtrasPrice() {
+        return accompaniments.stream().filter(AccompanimentChange::added).map(AccompanimentChange::price)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** What was left out first, then what was added, by name. */
+    public List<AccompanimentChange> getAccompaniments() {
+        return accompaniments.stream()
+                .sorted(Comparator.comparing(AccompanimentChange::added).thenComparing(AccompanimentChange::name))
+                .toList();
+    }
+
+    /** Everything that sets this meal apart from the plain dish, in words, for screens and the kitchen. */
+    public List<String> getDetails() {
+        return Stream.concat(options.stream().sorted().map(DishOption::getLabel),
+                getAccompaniments().stream().map(AccompanimentChange::label)).toList();
     }
 
     public Set<DishOption> getOptions() {

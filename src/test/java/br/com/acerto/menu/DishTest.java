@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.math.BigDecimal;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -133,7 +134,7 @@ class DishTest {
         Dish dish = nhoque();
 
         dish.update("Nhoque de batata", null, new BigDecimal("22"), new BigDecimal("28"),
-                Set.of(DishOption.PROTEIN_ONLY));
+                Set.of(DishOption.PROTEIN_ONLY), List.of());
 
         assertEquals("Nhoque de batata", dish.getName());
         assertNull(dish.getDescription());
@@ -148,7 +149,7 @@ class DishTest {
         Dish dish = nhoque();
 
         assertThrows(IllegalArgumentException.class,
-                () -> dish.update("Outro nome", "Outra", LARGE, SMALL, EnumSet.allOf(DishOption.class)));
+                () -> dish.update("Outro nome", "Outra", LARGE, SMALL, EnumSet.allOf(DishOption.class), List.of()));
 
         assertEquals("Nhoque", dish.getName());
         assertEquals("Ao sugo", dish.getDescription());
@@ -194,5 +195,26 @@ class DishTest {
 
         assertEquals(new BigDecimal("20.00"), dish.priceFor(MealSize.SMALL));
         assertEquals(new BigDecimal("25.50"), dish.priceFor(MealSize.LARGE));
+    }
+
+    @Test
+    @DisplayName("Lists what comes with the dish first, then the extras, by name")
+    void ordersAccompaniments() {
+        Dish dish = Dish.create("Strogonoff", null, SMALL, LARGE, Set.of(), List.of(
+                new Accompaniment("Queijo", new BigDecimal("3")), new Accompaniment(" Salada ", null),
+                new Accompaniment("Batata palha", null)));
+
+        assertEquals(List.of(new Accompaniment("Batata palha", null), new Accompaniment("Salada", null),
+                new Accompaniment("Queijo", new BigDecimal("3.00"))), dish.getAccompaniments());
+    }
+
+    @Test
+    @DisplayName("Rejects a repeated, blank, comma-separated or non-positively priced accompaniment")
+    void rejectsInvalidAccompaniments() {
+        assertThrows(IllegalArgumentException.class, () -> Dish.create("Strogonoff", null, SMALL, LARGE, Set.of(),
+                List.of(new Accompaniment("Queijo", null), new Accompaniment("queijo", BigDecimal.ONE))));
+        assertThrows(IllegalArgumentException.class, () -> new Accompaniment(" ", null));
+        assertThrows(IllegalArgumentException.class, () -> new Accompaniment("Queijo, salada", null));
+        assertThrows(IllegalArgumentException.class, () -> new Accompaniment("Queijo", BigDecimal.ZERO));
     }
 }

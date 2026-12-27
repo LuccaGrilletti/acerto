@@ -112,7 +112,7 @@ class DishControllerTest {
                 .andExpect(flash().attribute("message", "Prato cadastrado"));
 
         verify(dishService).register("Nhoque", "Ao sugo", SMALL, LARGE,
-                Set.of(DishOption.WITHOUT_BEANS, DishOption.PROTEIN_ONLY));
+                Set.of(DishOption.WITHOUT_BEANS, DishOption.PROTEIN_ONLY), List.of());
     }
 
     @Test
@@ -125,7 +125,7 @@ class DishControllerTest {
                         .param("_options", "on"))
                 .andExpect(redirectedUrl("/admin/dishes"));
 
-        verify(dishService).register("Nhoque", null, SMALL, LARGE, Set.of());
+        verify(dishService).register("Nhoque", null, SMALL, LARGE, Set.of(), List.of());
     }
 
     @Test
@@ -140,7 +140,7 @@ class DishControllerTest {
                 .andExpect(content().string(containsString("href=\"/admin/dishes\" aria-current=\"page\"")))
                 .andExpect(model().attributeHasFieldErrors("form", "name", "priceSmall", "priceLarge"));
 
-        verify(dishService, never()).register(any(), any(), any(), any(), any());
+        verify(dishService, never()).register(any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -154,7 +154,7 @@ class DishControllerTest {
                 .andExpect(model().attributeHasFieldErrorCode("form", "priceSmall", "DecimalMin"))
                 .andExpect(model().attributeHasFieldErrorCode("form", "priceLarge", "Digits"));
 
-        verify(dishService, never()).register(any(), any(), any(), any(), any());
+        verify(dishService, never()).register(any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -168,13 +168,13 @@ class DishControllerTest {
                 .andExpect(model().attributeHasFieldErrors("form", "largeNotCheaperThanSmall"))
                 .andExpect(content().string(containsString("O preço G não pode ser menor que o preço P")));
 
-        verify(dishService, never()).register(any(), any(), any(), any(), any());
+        verify(dishService, never()).register(any(), any(), any(), any(), any(), any());
     }
 
     @Test
     @DisplayName("Shows a duplicate name as an error on the name field")
     void rejectsDuplicateNameOnCreate() throws Exception {
-        when(dishService.register(anyString(), any(), any(), any(), any()))
+        when(dishService.register(anyString(), any(), any(), any(), any(), any()))
                 .thenThrow(new DuplicateDishNameException("Nhoque"));
 
         mvc.perform(post("/admin/dishes").with(csrf())
@@ -227,13 +227,13 @@ class DishControllerTest {
                 .andExpect(flash().attribute("message", "Prato atualizado"));
 
         verify(dishService).update(ID, "Nhoque de batata", "Ao sugo", SMALL, LARGE,
-                Set.of(DishOption.PROTEIN_ONLY));
+                Set.of(DishOption.PROTEIN_ONLY), List.of());
     }
 
     @Test
     @DisplayName("Keeps the edit mode when the update has a duplicate name")
     void rejectsDuplicateNameOnUpdate() throws Exception {
-        when(dishService.update(any(), anyString(), any(), any(), any(), any()))
+        when(dishService.update(any(), anyString(), any(), any(), any(), any(), any()))
                 .thenThrow(new DuplicateDishNameException("Nhoque"));
 
         mvc.perform(post("/admin/dishes/{id}", ID).with(csrf())
@@ -249,7 +249,7 @@ class DishControllerTest {
     @Test
     @DisplayName("Returns 404 when updating a dish that does not exist")
     void returnsNotFoundWhenUpdatingUnknownDish() throws Exception {
-        doThrow(new DishNotFoundException(ID)).when(dishService).update(any(), anyString(), any(), any(), any(), any());
+        doThrow(new DishNotFoundException(ID)).when(dishService).update(any(), anyString(), any(), any(), any(), any(), any());
 
         mvc.perform(post("/admin/dishes/{id}", ID).with(csrf())
                         .param("name", "Nhoque")
@@ -295,5 +295,40 @@ class DishControllerTest {
                 .andExpect(redirectedUrl("/login"));
 
         verify(dishService, never()).list();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions postWithAccompaniments(String... params) throws Exception {
+        var request = post("/admin/dishes").with(csrf()).param("name", "Strogonoff")
+                .param("priceSmall", "20").param("priceLarge", "25").param("hasAccompaniments", "true");
+        for (int i = 0; i < params.length; i += 2) {
+            request.param(params[i], params[i + 1]);
+        }
+        return mvc.perform(request);
+    }
+
+    @Test
+    @DisplayName("Registers accompaniments, with or without a price, skipping blank rows")
+    void registersAccompaniments() throws Exception {
+        postWithAccompaniments("accompaniments[0].name", "Batata palha", "accompaniments[0].price", "",
+                "accompaniments[1].name", "", "accompaniments[2].name", "Queijo", "accompaniments[2].price", "3.00")
+                .andExpect(redirectedUrl("/admin/dishes"));
+
+        verify(dishService).register("Strogonoff", null, new BigDecimal("20"), new BigDecimal("25"), Set.of(),
+                List.of(new Accompaniment("Batata palha", null), new Accompaniment("Queijo", new BigDecimal("3"))));
+    }
+
+    @Test
+    @DisplayName("Explains missing, repeated and comma-separated accompaniment names")
+    void rejectsInvalidAccompaniments() throws Exception {
+        postWithAccompaniments("accompaniments[0].name", "")
+                .andExpect(content().string(containsString("Informe o nome do acompanhamento")));
+        postWithAccompaniments("accompaniments[0].name", "Queijo", "accompaniments[1].name", "queijo ")
+                .andExpect(content().string(containsString("Há acompanhamentos repetidos")));
+        postWithAccompaniments("accompaniments[0].name", "Queijo, salada")
+                .andExpect(content().string(containsString("sem vírgula")))
+                .andExpect(content().string(containsString("name=\"accompaniments[0].name\" value=\"Queijo, salada\"")))
+                .andExpect(content().string(containsString("name=\"accompaniments[{index}].name\"")));
+
+        verify(dishService, never()).register(any(), any(), any(), any(), any(), any());
     }
 }

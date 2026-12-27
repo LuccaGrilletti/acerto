@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.List;
 import java.util.UUID;
 
 @Controller
@@ -30,6 +31,12 @@ public class DishController {
     @ModelAttribute("allOptions")
     public DishOption[] allOptions() {
         return DishOption.values();
+    }
+
+    /** Suggestions for the accompaniment names of the form. */
+    @ModelAttribute("accompanimentNames")
+    public List<String> accompanimentNames() {
+        return dishService.accompanimentNames();
     }
 
     @GetMapping
@@ -53,7 +60,7 @@ public class DishController {
         }
         try {
             dishService.register(form.getName(), form.getDescription(),
-                    form.getPriceSmall(), form.getPriceLarge(), form.getOptions());
+                    form.getPriceSmall(), form.getPriceLarge(), form.getOptions(), form.toAccompaniments());
         } catch (DuplicateDishNameException e) {
             rejectDuplicateName(result);
             return FORM_VIEW;
@@ -81,7 +88,7 @@ public class DishController {
         }
         try {
             dishService.update(id, form.getName(), form.getDescription(),
-                    form.getPriceSmall(), form.getPriceLarge(), form.getOptions());
+                    form.getPriceSmall(), form.getPriceLarge(), form.getOptions(), form.toAccompaniments());
         } catch (DuplicateDishNameException e) {
             rejectDuplicateName(result);
             return FORM_VIEW;

@@ -27,14 +27,20 @@ public class DishService {
     @Transactional
     public Dish register(String name, String description, BigDecimal priceSmall, BigDecimal priceLarge,
                          Set<DishOption> options) {
-        return saveOrThrow(Dish.create(name, description, priceSmall, priceLarge, options));
+        return register(name, description, priceSmall, priceLarge, options, List.of());
+    }
+
+    @Transactional
+    public Dish register(String name, String description, BigDecimal priceSmall, BigDecimal priceLarge,
+                         Set<DishOption> options, List<Accompaniment> accompaniments) {
+        return saveOrThrow(Dish.create(name, description, priceSmall, priceLarge, options, accompaniments));
     }
 
     @Transactional
     public Dish update(UUID id, String name, String description, BigDecimal priceSmall, BigDecimal priceLarge,
-                       Set<DishOption> options) {
+                       Set<DishOption> options, List<Accompaniment> accompaniments) {
         Dish dish = get(id);
-        dish.update(name, description, priceSmall, priceLarge, options);
+        dish.update(name, description, priceSmall, priceLarge, options, accompaniments);
         return saveOrThrow(dish);
     }
 
@@ -52,6 +58,12 @@ public class DishService {
     @Transactional(readOnly = true)
     public List<Dish> list() {
         return repository.findAll(Sort.by("name"));
+    }
+
+    /** Names already used on any dish, suggested when typing, so the same thing keeps one spelling. */
+    @Transactional(readOnly = true)
+    public List<String> accompanimentNames() {
+        return repository.findAccompanimentNames();
     }
 
     /** Dishes that can go on a menu. */
