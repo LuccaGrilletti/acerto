@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -154,23 +155,80 @@ class WeeklyMenuControllerTest {
                 .andExpect(content().string(containsString("Nenhum prato neste dia.")))
                 .andExpect(content().string(containsString(
                         "/admin/menus/" + MENU_ID + "/offerings/" + OFFERING_ID + "/remove")))
-                .andExpect(content().string(containsString("Adicionar prato")))
+                .andExpect(content().string(containsString("data-date=\"2026-12-23\" data-label=\"quarta-feira, 23/12\"")))
+                .andExpect(content().string(not(containsString("data-open="))))
+                .andExpect(content().string(not(containsString("Já pedidas"))))
                 .andExpect(content().string(containsString("Publicar cardápio")));
     }
 
     @Test
-    @DisplayName("Hides the editing actions of a published menu")
-    void showsPublishedMenuReadOnly() throws Exception {
+    @DisplayName("A published menu offers what each dish still allows: remove without orders, close with them")
+    void showsPublishedMenu() throws Exception {
         WeeklyMenu menu = menuWithOfferings();
         menu.publish();
+        UUID preOrder = menu.offeringsOn(WEDNESDAY).getFirst().getId();
         when(menuService.get(MENU_ID)).thenReturn(menu);
+        when(menuService.orderedMeals(menu)).thenReturn(Map.of(OFFERING_ID, new OrderedMeals(3, 2)));
 
         mvc.perform(get("/admin/menus/{id}", MENU_ID))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Publicado")))
-                .andExpect(content().string(not(containsString("Adicionar prato"))))
-                .andExpect(content().string(not(containsString("/remove"))))
+                .andExpect(content().string(containsString("Adicionar prato")))
+                .andExpect(content().string(containsString("Já pedidas: P 3, G 2")))
+                .andExpect(content().string(containsString("min=\"3\"")))
+                .andExpect(content().string(containsString(OFFERING_ID + "/close")))
+                .andExpect(content().string(not(containsString(OFFERING_ID + "/remove"))))
+                .andExpect(content().string(containsString(preOrder + "/remove")))
+                .andExpect(content().string(not(containsString(preOrder + "/close"))))
+                .andExpect(content().string(not(containsString(preOrder + "/stock"))))
                 .andExpect(content().string(not(containsString("Publicar cardápio"))));
+    }
+
+    @Test
+    @DisplayName("Labels an offering with closed sales and offers to reopen it")
+    void showsClosedSales() throws Exception {
+        WeeklyMenu menu = menuWithOfferings();
+        menu.publish();
+        menu.closeSales(OFFERING_ID);
+        when(menuService.get(MENU_ID)).thenReturn(menu);
+        when(menuService.orderedMeals(menu)).thenReturn(Map.of(OFFERING_ID, OrderedMeals.NONE));
+
+        mvc.perform(get("/admin/menus/{id}", MENU_ID))
+                .andExpect(content().string(containsString("Vendas encerradas")))
+                .andExpect(content().string(containsString(OFFERING_ID + "/reopen")))
+                .andExpect(content().string(not(containsString(OFFERING_ID + "/close"))));
+    }
+
+    @Test
+    @DisplayName("Changes quantities, closes and reopens sales, returning to the dish")
+    void editsOffering() throws Exception {
+        String offering = "/admin/menus/" + MENU_ID + "/offerings/" + OFFERING_ID;
+        String back = "/admin/menus/" + MENU_ID + "#prato-" + OFFERING_ID;
+
+        mvc.perform(post(offering + "/stock").with(csrf()).param("small", "4").param("large", "0"))
+                .andExpect(redirectedUrl(back))
+                .andExpect(flash().attribute("message", "Quantidade atualizada"));
+        mvc.perform(post(offering + "/close").with(csrf())).andExpect(redirectedUrl(back));
+        mvc.perform(post(offering + "/reopen").with(csrf())).andExpect(redirectedUrl(back));
+
+        verify(menuService).changeStock(MENU_ID, OFFERING_ID, 4, 0);
+        verify(menuService).closeSales(MENU_ID, OFFERING_ID);
+        verify(menuService).reopenSales(MENU_ID, OFFERING_ID);
+    }
+
+    @Test
+    @DisplayName("Explains a refused quantity, whether missing or below what was ordered")
+    void explainsRefusedQuantity() throws Exception {
+        String stock = "/admin/menus/" + MENU_ID + "/offerings/" + OFFERING_ID + "/stock";
+        doThrow(new MenuRuleException(MenuRule.QUANTITY_BELOW_ORDERED))
+                .when(menuService).changeStock(MENU_ID, OFFERING_ID, 1, 0);
+
+        mvc.perform(post(stock).with(csrf()).param("small", "1").param("large", "0"))
+                .andExpect(redirectedUrl("/admin/menus/" + MENU_ID))
+                .andExpect(flash().attribute("error", MenuRule.QUANTITY_BELOW_ORDERED.getMessage()));
+        mvc.perform(post(stock).with(csrf()).param("small", "").param("large", "2"))
+                .andExpect(redirectedUrl("/admin/menus/" + MENU_ID))
+                .andExpect(flash().attribute("error", MenuRule.INVALID_STOCK_QUANTITIES.getMessage()));
     }
 
     @Test
@@ -191,7 +249,7 @@ class WeeklyMenuControllerTest {
                         .param("saleMode", "STOCK")
                         .param("smallQuantity", "10")
                         .param("largeQuantity", "0"))
-                .andExpect(redirectedUrl("/admin/menus/" + MENU_ID))
+                .andExpect(redirectedUrl("/admin/menus/" + MENU_ID + "#dia-2026-12-23"))
                 .andExpect(flash().attribute("message", "Prato adicionado ao cardápio"));
 
         verify(menuService).addStockOffering(MENU_ID, WEDNESDAY, DISH_ID, 10, 0);
@@ -205,7 +263,7 @@ class WeeklyMenuControllerTest {
                         .param("dishId", DISH_ID.toString())
                         .param("saleMode", "PRE_ORDER")
                         .param("smallQuantity", ""))
-                .andExpect(redirectedUrl("/admin/menus/" + MENU_ID));
+                .andExpect(redirectedUrl("/admin/menus/" + MENU_ID + "#dia-2026-12-23"));
 
         verify(menuService).addPreOrderOffering(MENU_ID, WEDNESDAY, DISH_ID);
         verify(menuService, never()).addStockOffering(any(), any(), any(), anyInt(), anyInt());
@@ -259,6 +317,7 @@ class WeeklyMenuControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("menus/detail"))
                 .andExpect(model().attributeHasErrors("offeringForm"))
+                .andExpect(content().string(containsString("data-open=\"true\"")))
                 .andExpect(content().string(containsString("Este prato já está no cardápio deste dia")));
     }
 

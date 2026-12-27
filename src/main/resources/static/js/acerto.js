@@ -68,6 +68,28 @@ function setUpOrderItem(item) {
     update();
 }
 
+/**
+ * data-opens-dialog="id": opens a dialog for the day of the button (data-date, shown as data-label).
+ * Errors left by a previous try belong to another day, so they go away.
+ */
+function setUpDialogOpener(button) {
+    const dialog = document.getElementById(button.dataset.opensDialog);
+    button.addEventListener("click", () => {
+        dialog.querySelectorAll('[role="alert"]').forEach((error) => error.remove());
+        dialog.querySelector('input[name="date"]').value = button.dataset.date;
+        dialog.querySelector("[data-dialog-label]").textContent = button.dataset.label;
+        dialog.showModal();
+    });
+}
+
+/** Closes from its cancel button (Escape is native); data-open: the server sent it back with errors. */
+function setUpDialog(dialog) {
+    dialog.querySelector("[data-closes-dialog]").addEventListener("click", () => dialog.close());
+    if (dialog.dataset.open) {
+        dialog.showModal();
+    }
+}
+
 // "pageshow" runs after the browser restores what was typed, also when going back to a page.
 window.addEventListener("pageshow", (event) => {
     if (event.persisted) {
@@ -77,4 +99,6 @@ window.addEventListener("pageshow", (event) => {
     document.querySelectorAll("[data-exclusive]").forEach(setUpExclusiveChoices);
     document.querySelectorAll("[data-shown-when]").forEach(setUpConditionalPart);
     document.querySelectorAll("[data-order-item]").forEach(setUpOrderItem);
+    document.querySelectorAll("[data-opens-dialog]").forEach(setUpDialogOpener);
+    document.querySelectorAll("dialog").forEach(setUpDialog);
 });

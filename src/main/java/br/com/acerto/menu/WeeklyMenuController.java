@@ -56,11 +56,8 @@ public class WeeklyMenuController {
 
     @GetMapping("/{id}")
     public String detail(@PathVariable UUID id, Model model) {
-        WeeklyMenu menu = menuService.get(id);
-        OfferingForm form = new OfferingForm();
-        form.setDate(menu.getWeekStart());
-        model.addAttribute("offeringForm", form);
-        return showMenu(menu, model);
+        model.addAttribute("offeringForm", new OfferingForm());
+        return showMenu(menuService.get(id), model);
     }
 
     @PostMapping("/{id}/offerings")
@@ -84,7 +81,7 @@ public class WeeklyMenuController {
             return showMenu(menuService.get(id), model);
         }
         redirect.addFlashAttribute("message", "Prato adicionado ao cardápio");
-        return redirectToMenu(id);
+        return redirectToMenu(id) + "#dia-" + form.getDate();
     }
 
     @PostMapping("/{id}/offerings/{offeringId}/remove")
@@ -97,6 +94,32 @@ public class WeeklyMenuController {
             redirect.addFlashAttribute("error", e.getRule().getMessage());
         }
         return redirectToMenu(id);
+    }
+
+    /** Corrects the fixed quantities, even on a published menu (ADR-0017). */
+    @PostMapping("/{id}/offerings/{offeringId}/stock")
+    public String changeStock(@PathVariable UUID id, @PathVariable UUID offeringId,
+                              @RequestParam(required = false) Integer small,
+                              @RequestParam(required = false) Integer large,
+                              RedirectAttributes redirect) {
+        if (small == null || large == null) {
+            redirect.addFlashAttribute("error", MenuRule.INVALID_STOCK_QUANTITIES.getMessage());
+            return redirectToMenu(id);
+        }
+        return changeOffering(id, offeringId, "Quantidade atualizada", redirect,
+                () -> menuService.changeStock(id, offeringId, small, large));
+    }
+
+    @PostMapping("/{id}/offerings/{offeringId}/close")
+    public String closeSales(@PathVariable UUID id, @PathVariable UUID offeringId, RedirectAttributes redirect) {
+        return changeOffering(id, offeringId, "Vendas encerradas; os pedidos já feitos continuam valendo", redirect,
+                () -> menuService.closeSales(id, offeringId));
+    }
+
+    @PostMapping("/{id}/offerings/{offeringId}/reopen")
+    public String reopenSales(@PathVariable UUID id, @PathVariable UUID offeringId, RedirectAttributes redirect) {
+        return changeOffering(id, offeringId, "Vendas reabertas", redirect,
+                () -> menuService.reopenSales(id, offeringId));
     }
 
     /** Sets or clears (empty fields) the promotional prices of an offering, even on a published menu. */
@@ -128,6 +151,19 @@ public class WeeklyMenuController {
         return redirectToMenu(id);
     }
 
+    /** Runs a change and returns to the offering; a refusal goes to the top, where the message is. */
+    private static String changeOffering(UUID id, UUID offeringId, String success, RedirectAttributes redirect,
+                                         Runnable change) {
+        try {
+            change.run();
+        } catch (MenuRuleException e) {
+            redirect.addFlashAttribute("error", e.getRule().getMessage());
+            return redirectToMenu(id);
+        }
+        redirect.addFlashAttribute("message", success);
+        return redirectToMenu(id) + "#prato-" + offeringId;
+    }
+
     private String showList(Model model) {
         model.addAttribute("menus", menuService.list());
         return LIST_VIEW;
@@ -135,6 +171,7 @@ public class WeeklyMenuController {
 
     private String showMenu(WeeklyMenu menu, Model model) {
         model.addAttribute("menu", menu);
+        model.addAttribute("orderedMeals", menuService.orderedMeals(menu));
         model.addAttribute("dishes", dishService.listActive());
         model.addAttribute("saleModes", SaleMode.values());
         return DETAIL_VIEW;
