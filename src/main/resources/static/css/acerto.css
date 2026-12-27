@@ -404,6 +404,21 @@ article ul li {
     color: var(--settled);
 }
 
+/* The day's production is read from a distance, by who is cooking: options in capitals. */
+.production h2 {
+    margin: 0;
+}
+
+.production summary strong {
+    font-size: 1.1rem;
+}
+
+.production .tag {
+    margin-top: 0;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+}
+
 /* Navigation: no wrapping inside a link; the sections row starts at the left. */
 nav a {
     white-space: nowrap;

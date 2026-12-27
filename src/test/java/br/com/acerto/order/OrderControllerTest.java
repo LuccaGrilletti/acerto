@@ -144,7 +144,9 @@ class OrderControllerTest {
                 .andExpect(content().string(containsString("R$ 68,00")))
                 .andExpect(content().string(containsString("Anotado na conta")))
                 .andExpect(content().string(containsString("Produção do dia")))
-                .andExpect(content().string(containsString("1x Panqueca P")))
+                .andExpect(content().string(containsString("1x Panqueca P</strong>")))
+                .andExpect(content().string(containsString("<li>Jane Doe (2x)</li>")))
+                .andExpect(content().string(containsString("<li>Jane Doe</li>")))
                 .andExpect(content().string(containsString("/admin/orders/new?date=2026-12-21")));
     }
 
@@ -429,7 +431,7 @@ class OrderControllerTest {
                 .andExpect(content().string(not(
                         containsString("/admin/orders/" + cancelled.getId() + "/cancel"))))
                 .andExpect(content().string(containsString("/admin/orders/new?from=" + cancelled.getId())))
-                .andExpect(content().string(containsString("2x Nhoque G</li>")));
+                .andExpect(content().string(containsString("2x Nhoque G</strong>")));
     }
 
     @Test

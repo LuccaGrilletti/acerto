@@ -35,13 +35,20 @@
             </form>
         </details>
 
-        <section th:unless="${#lists.isEmpty(production)}">
-            <h2>Produção do dia</h2>
-            <ul>
-                <li th:each="line : ${production}"
-                    th:text="|${line.quantity}x ${line.dishName} ${line.size.label}|">2x Nhoque G</li>
-            </ul>
-        </section>
+        <!-- What to cook, one line per dish, size and options; each opens to who ordered it. -->
+        <article th:unless="${#lists.isEmpty(production)}" class="production">
+            <header><h2>Produção do dia</h2></header>
+            <details th:each="line : ${production}">
+                <summary>
+                    <strong th:text="|${line.quantity()}x ${line.dishName} ${line.size.label}|">2x Nhoque G</strong>
+                    <span th:each="option : ${line.options}" class="tag waiting" th:text="${option.label}">Sem feijão</span>
+                </summary>
+                <ul>
+                    <li th:each="buyer : ${line.buyers}"
+                        th:text="|${buyer.name}${buyer.quantity > 1 ? ' (' + buyer.quantity + 'x)' : ''}|">Jane Doe (2x)</li>
+                </ul>
+            </details>
+        </article>
 
         <h2>Pedidos</h2>
         <p th:if="${#lists.isEmpty(orders)}">Nenhum pedido para este dia.</p>
