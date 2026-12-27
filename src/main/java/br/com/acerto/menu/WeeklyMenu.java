@@ -18,7 +18,8 @@ import java.util.stream.Stream;
 
 /**
  * The menu of one week (Monday to Sunday) and the aggregate root of its offerings: every change
- * to an offering goes through here, so the week-wide rules hold. Editable only while a draft.
+ * to an offering goes through here, so the week-wide rules hold. A published menu is still edited
+ * in place, within what its orders allow (ADR-0017).
  */
 @Entity
 @Table(name = "weekly_menus")
@@ -56,13 +57,13 @@ public class WeeklyMenu {
     }
 
     public MenuOffering addStockOffering(LocalDate date, Dish dish, int smallQuantity, int largeQuantity) {
-        checkCanOffer(date, dish);
+        checkOffer(date, dish);
         return add(MenuOffering.stock(this, date, dish, smallQuantity, largeQuantity));
     }
 
     /**
-     * Adds a clearance offering (leftovers at a single price). Allowed on a published menu, since a
-     * clearance is often set up for a week already on sale (ADR-0009).
+     * Adds a clearance offering (leftovers at a single price), often for a week already on sale
+     * (ADR-0009).
      */
     public MenuOffering addClearanceOffering(LocalDate date, Dish dish, int smallQuantity, int largeQuantity,
                                              BigDecimal priceSmall, BigDecimal priceLarge) {
@@ -71,16 +72,38 @@ public class WeeklyMenu {
     }
 
     public MenuOffering addPreOrderOffering(LocalDate date, Dish dish, LocalDateTime orderDeadline) {
-        checkCanOffer(date, dish);
+        checkOffer(date, dish);
         return add(MenuOffering.preOrder(this, date, dish, orderDeadline));
     }
 
-    public void removeOffering(UUID offeringId) {
-        requireDraft();
-        boolean removed = offerings.removeIf(o -> o.getId() != null && o.getId().equals(offeringId));
-        if (!removed) {
-            throw new MenuRuleException(MenuRule.OFFERING_NOT_FOUND);
+    /**
+     * Removes an offering that never had an order. Order items point to their offering and are never
+     * deleted, so even a cancelled order keeps it; {@link #closeSales} is the way out then.
+     */
+    public void removeOffering(UUID offeringId, boolean everOrdered) {
+        MenuOffering offering = offering(offeringId);
+        if (everOrdered) {
+            throw new MenuRuleException(MenuRule.OFFERING_HAS_ORDERS);
         }
+        offerings.remove(offering);
+    }
+
+    /** Corrects the fixed quantities of an offering, never below what was already ordered. */
+    public void changeStock(UUID offeringId, int smallQuantity, int largeQuantity, OrderedMeals ordered) {
+        offering(offeringId).changeStockTo(smallQuantity, largeQuantity, ordered);
+    }
+
+    /** Stops new orders of an offering, for customers and the admin alike; existing ones stay valid. */
+    public void closeSales(UUID offeringId) {
+        MenuOffering offering = offering(offeringId);
+        if (isDraft()) {
+            throw new MenuRuleException(MenuRule.MENU_NOT_PUBLISHED);
+        }
+        offering.closeSales();
+    }
+
+    public void reopenSales(UUID offeringId) {
+        offering(offeringId).reopenSales();
     }
 
     /**
@@ -92,16 +115,12 @@ public class WeeklyMenu {
     }
 
     /**
-     * Sets or clears promotional prices of one offering for its day. Unlike other changes this is
-     * allowed after publishing: the admin may run a promotion at any time, and only orders placed
-     * afterwards get the new price (ADR-0009).
+     * Sets or clears promotional prices of one offering for its day. The
+     * admin may run a promotion at any time, and only orders placed afterwards get the new price
+     * (ADR-0009).
      */
     public void setPromotionalPrices(UUID offeringId, BigDecimal small, BigDecimal large) {
-        offerings.stream()
-                .filter(o -> o.getId() != null && o.getId().equals(offeringId))
-                .findFirst()
-                .orElseThrow(() -> new MenuRuleException(MenuRule.OFFERING_NOT_FOUND))
-                .setPromotionalPrices(small, large);
+        offering(offeringId).setPromotionalPrices(small, large);
     }
 
     public void publish() {
@@ -137,9 +156,11 @@ public class WeeklyMenu {
         return Collections.unmodifiableList(offerings);
     }
 
-    private void checkCanOffer(LocalDate date, Dish dish) {
-        requireDraft();
-        checkOffer(date, dish);
+    private MenuOffering offering(UUID offeringId) {
+        return offerings.stream()
+                .filter(o -> o.getId() != null && o.getId().equals(offeringId))
+                .findFirst()
+                .orElseThrow(() -> new MenuRuleException(MenuRule.OFFERING_NOT_FOUND));
     }
 
     private void checkOffer(LocalDate date, Dish dish) {

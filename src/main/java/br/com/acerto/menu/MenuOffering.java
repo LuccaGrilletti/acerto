@@ -65,6 +65,10 @@ public class MenuOffering {
     @Column(name = "promo_price_large", precision = 10, scale = 2)
     private BigDecimal promoPriceLarge;
 
+    /** No new orders, although the menu is published; the orders it has stay valid (ADR-0017). */
+    @Column(name = "sales_closed", nullable = false)
+    private boolean salesClosed;
+
     private MenuOffering(WeeklyMenu weeklyMenu, LocalDate date, Dish dish, SaleMode saleMode,
                          Integer smallQuantity, Integer largeQuantity, LocalDateTime orderDeadline) {
         this.weeklyMenu = weeklyMenu;
@@ -77,10 +81,14 @@ public class MenuOffering {
     }
 
     static MenuOffering stock(WeeklyMenu menu, LocalDate date, Dish dish, int smallQuantity, int largeQuantity) {
-        if (smallQuantity < 0 || largeQuantity < 0 || smallQuantity + largeQuantity == 0) {
+        requireStock(smallQuantity, largeQuantity);
+        return new MenuOffering(menu, date, dish, SaleMode.STOCK, smallQuantity, largeQuantity, null);
+    }
+
+    private static void requireStock(int smallQuantity, int largeQuantity) {
+        if (smallQuantity < 0 || largeQuantity < 0 || (smallQuantity == 0 && largeQuantity == 0)) {
             throw new MenuRuleException(MenuRule.INVALID_STOCK_QUANTITIES);
         }
-        return new MenuOffering(menu, date, dish, SaleMode.STOCK, smallQuantity, largeQuantity, null);
     }
 
     /** A clearance offering: fixed stock from leftovers, sold at the clearance prices. */
@@ -141,6 +149,30 @@ public class MenuOffering {
         }
         this.smallQuantity = smallQuantity;
         this.largeQuantity = largeQuantity;
+    }
+
+    /**
+     * Corrects the registered stock, up or down, but never below what was already ordered. Callers
+     * lock the offering first, so no order can come in between.
+     */
+    void changeStockTo(int smallQuantity, int largeQuantity, OrderedMeals ordered) {
+        if (saleMode != SaleMode.STOCK) {
+            throw new MenuRuleException(MenuRule.NOT_STOCK_OFFERING);
+        }
+        requireStock(smallQuantity, largeQuantity);
+        if (smallQuantity < ordered.small() || largeQuantity < ordered.large()) {
+            throw new MenuRuleException(MenuRule.QUANTITY_BELOW_ORDERED);
+        }
+        this.smallQuantity = smallQuantity;
+        this.largeQuantity = largeQuantity;
+    }
+
+    void closeSales() {
+        this.salesClosed = true;
+    }
+
+    void reopenSales() {
+        this.salesClosed = false;
     }
 
     /** Orders can only be placed on offerings of a published menu. */

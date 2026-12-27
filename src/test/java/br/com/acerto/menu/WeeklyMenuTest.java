@@ -182,15 +182,15 @@ class WeeklyMenuTest {
         UUID offeringId = UUID.randomUUID();
         ReflectionTestUtils.setField(offering, "id", offeringId);
 
-        menu.removeOffering(offeringId);
+        menu.removeOffering(offeringId, false);
 
         assertTrue(menu.getOfferings().isEmpty());
-        assertRule(MenuRule.OFFERING_NOT_FOUND, () -> menu.removeOffering(offeringId));
+        assertRule(MenuRule.OFFERING_NOT_FOUND, () -> menu.removeOffering(offeringId, false));
     }
 
     @Test
-    @DisplayName("Publishes a menu with offerings, after which it can no longer change")
-    void publishesAndLocks() {
+    @DisplayName("A published menu still takes dishes and lets go of those never ordered")
+    void editsPublishedMenu() {
         WeeklyMenu menu = WeeklyMenu.startingOn(MONDAY);
         Dish nhoque = dish("Nhoque");
         MenuOffering offering = menu.addStockOffering(WEDNESDAY, nhoque, 5, 5);
@@ -199,10 +199,61 @@ class WeeklyMenuTest {
         menu.publish();
 
         assertEquals(MenuStatus.PUBLISHED, menu.getStatus());
-        assertRule(MenuRule.MENU_NOT_DRAFT, () -> menu.addStockOffering(MONDAY, nhoque, 1, 1));
-        assertRule(MenuRule.MENU_NOT_DRAFT, () -> menu.addPreOrderOffering(MONDAY, nhoque, TUESDAY_NIGHT));
-        assertRule(MenuRule.MENU_NOT_DRAFT, () -> menu.removeOffering(offering.getId()));
         assertRule(MenuRule.MENU_NOT_DRAFT, menu::publish);
+        menu.addStockOffering(MONDAY, nhoque, 1, 1);
+        menu.addPreOrderOffering(WEDNESDAY, dish("Panqueca"), TUESDAY_NIGHT);
+        assertRule(MenuRule.DISH_ALREADY_ON_DAY, () -> menu.addStockOffering(WEDNESDAY, nhoque, 1, 1));
+        assertRule(MenuRule.OFFERING_HAS_ORDERS, () -> menu.removeOffering(offering.getId(), true));
+        assertEquals(3, menu.getOfferings().size());
+        menu.removeOffering(offering.getId(), false);
+        assertEquals(2, menu.getOfferings().size());
+    }
+
+    @Test
+    @DisplayName("Changes the fixed quantities up or down, but never below what was ordered")
+    void changesStock() {
+        WeeklyMenu menu = WeeklyMenu.startingOn(MONDAY);
+        MenuOffering offering = menu.addStockOffering(MONDAY, dish("Nhoque"), 5, 5);
+        UUID id = UUID.randomUUID();
+        ReflectionTestUtils.setField(offering, "id", id);
+        menu.publish();
+        OrderedMeals ordered = new OrderedMeals(2, 0);
+
+        menu.changeStock(id, 2, 9, ordered);
+
+        assertEquals(2, offering.getSmallQuantity());
+        assertEquals(9, offering.getLargeQuantity());
+        assertRule(MenuRule.QUANTITY_BELOW_ORDERED, () -> menu.changeStock(id, 1, 9, ordered));
+        assertRule(MenuRule.INVALID_STOCK_QUANTITIES, () -> menu.changeStock(id, 0, 0, OrderedMeals.NONE));
+        assertRule(MenuRule.INVALID_STOCK_QUANTITIES, () -> menu.changeStock(id, 3, -1, ordered));
+        assertEquals(2, offering.getSmallQuantity());
+    }
+
+    @Test
+    @DisplayName("Refuses a quantity on a pre-order offering")
+    void refusesStockOnPreOrder() {
+        WeeklyMenu menu = WeeklyMenu.startingOn(MONDAY);
+        MenuOffering offering = menu.addPreOrderOffering(WEDNESDAY, dish("Nhoque"), TUESDAY_NIGHT);
+        ReflectionTestUtils.setField(offering, "id", UUID.randomUUID());
+
+        assertRule(MenuRule.NOT_STOCK_OFFERING,
+                () -> menu.changeStock(offering.getId(), 1, 1, OrderedMeals.NONE));
+    }
+
+    @Test
+    @DisplayName("Closes and reopens the sales of an offering, only once the menu is published")
+    void closesAndReopensSales() {
+        WeeklyMenu menu = WeeklyMenu.startingOn(MONDAY);
+        MenuOffering offering = menu.addStockOffering(MONDAY, dish("Nhoque"), 5, 5);
+        UUID id = UUID.randomUUID();
+        ReflectionTestUtils.setField(offering, "id", id);
+        assertRule(MenuRule.MENU_NOT_PUBLISHED, () -> menu.closeSales(id));
+        menu.publish();
+
+        menu.closeSales(id);
+        assertTrue(offering.isSalesClosed());
+        menu.reopenSales(id);
+        assertFalse(offering.isSalesClosed());
     }
 
     @Test

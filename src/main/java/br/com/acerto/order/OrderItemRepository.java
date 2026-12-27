@@ -23,6 +23,10 @@ interface OrderItemRepository extends JpaRepository<OrderItem, UUID> {
             """)
     List<OrderedQuantity> sumOrderedByOffering(@Param("offeringIds") Collection<UUID> offeringIds);
 
+    /** Which of the offerings ever had an order, cancelled ones included: their items still point to them. */
+    @Query("select distinct i.offering.id from OrderItem i where i.offering.id in :offeringIds")
+    List<UUID> findOrderedOfferingIds(@Param("offeringIds") Collection<UUID> offeringIds);
+
     interface OrderedQuantity {
         UUID getOfferingId();
 

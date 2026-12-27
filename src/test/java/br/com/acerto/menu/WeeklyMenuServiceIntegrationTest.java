@@ -114,7 +114,7 @@ class WeeklyMenuServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("Publishes a menu, which then rejects changes")
+    @DisplayName("Publishes a menu, which still takes a new dish")
     void publishesMenu() {
         UUID menuId = service.createForWeekOf(MONDAY).getId();
         service.addStockOffering(menuId, WEDNESDAY, nhoque.getId(), 10, 4);
@@ -122,9 +122,8 @@ class WeeklyMenuServiceIntegrationTest {
         service.publish(menuId);
 
         assertEquals(MenuStatus.PUBLISHED, service.get(menuId).getStatus());
-        MenuRuleException e = assertThrows(MenuRuleException.class,
-                () -> service.addStockOffering(menuId, MONDAY, panqueca.getId(), 1, 1));
-        assertEquals(MenuRule.MENU_NOT_DRAFT, e.getRule());
+        service.addStockOffering(menuId, MONDAY, panqueca.getId(), 1, 1);
+        assertEquals(2, service.get(menuId).getOfferings().size());
     }
 
     @Test

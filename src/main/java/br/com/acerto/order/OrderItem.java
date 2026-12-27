@@ -87,6 +87,9 @@ public class OrderItem {
         if (!offering.isOrderable()) {
             throw new OrderRuleException(OrderRule.MENU_NOT_PUBLISHED);
         }
+        if (offering.isSalesClosed()) {
+            throw new OrderRuleException(OrderRule.ORDERING_CLOSED, offering.getDish().getName());
+        }
         if (quantity < 1 || quantity > MAX_QUANTITY) {
             throw new OrderRuleException(OrderRule.INVALID_QUANTITY);
         }
