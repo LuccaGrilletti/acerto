@@ -13,6 +13,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -32,9 +33,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 
 /**
@@ -125,6 +128,52 @@ class AuthenticationIntegrationTest {
 
         mvc.perform(formLogin().userParameter("email").user("jane@example.com").password(PASSWORD))
                 .andExpect(authenticated().withRoles("CLIENT"));
+    }
+
+    /** Where a login lands after the same browser, logged out, was sent to the login page by {@code path}. */
+    private String landingAfterOpening(String path, String email) throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mvc.perform(get(path).session(session).accept(MediaType.TEXT_HTML)).andExpect(redirectedUrl("/login"));
+
+        return mvc.perform(post("/login").session(session).with(csrf()).param("email", email).param("password", PASSWORD))
+                .andExpect(authenticated())
+                .andReturn().getResponse().getRedirectedUrl();
+    }
+
+    @Test
+    @DisplayName("A login never lands on a page of the other role that was open before it")
+    void loginIgnoresPageOfAnotherRole() throws Exception {
+        saveAdmin("admin@example.com");
+        saveClientWithUser("jane@example.com");
+
+        assertEquals("/", landingAfterOpening("/client", "admin@example.com"));
+        assertEquals("/", landingAfterOpening("/client/order", "admin@example.com"));
+        assertEquals("/", landingAfterOpening("/admin/orders", "jane@example.com"));
+    }
+
+    @Test
+    @DisplayName("A login goes on to the page of the user's own area that asked for it")
+    void loginReturnsToOwnPage() throws Exception {
+        saveAdmin("admin@example.com");
+        saveClientWithUser("jane@example.com");
+
+        assertTrue(landingAfterOpening("/admin/accounts", "admin@example.com").contains("/admin/accounts"));
+        assertTrue(landingAfterOpening("/client/orders", "jane@example.com").contains("/client/orders"));
+    }
+
+    @Test
+    @DisplayName("Home sends each role to its own area")
+    void homeByRole() throws Exception {
+        saveAdmin("admin@example.com");
+        saveClientWithUser("jane@example.com");
+
+        mvc.perform(get("/").session(login("admin@example.com"))).andExpect(redirectedUrl("/admin/orders"));
+        mvc.perform(get("/").session(login("jane@example.com"))).andExpect(redirectedUrl("/client"));
+    }
+
+    private MockHttpSession login(String email) throws Exception {
+        return (MockHttpSession) mvc.perform(formLogin().userParameter("email").user(email).password(PASSWORD))
+                .andReturn().getRequest().getSession(false);
     }
 
     @Test

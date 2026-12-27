@@ -65,7 +65,7 @@ public class SecurityConfig {
                 .formLogin(form -> form
                         .loginPage("/login")
                         .usernameParameter("email")
-                        .defaultSuccessUrl("/")
+                        .successHandler(new LandingPageHandler())
                         .failureHandler(loginFailureHandler())
                         .permitAll())
                 .logout(logout -> logout
