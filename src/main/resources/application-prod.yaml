@@ -24,3 +24,7 @@ logging:
   structured:
     format:
       console: ecs
+# Off until a real provider is integrated (ADR-0019). "fake" is refused at startup.
+acerto:
+  payments:
+    provider: none

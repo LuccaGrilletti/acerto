@@ -75,6 +75,17 @@ acerto:
       stock-cutoff: "20:00"
       # Most a customer may owe after placing an order; credit counts in their favour.
       debt-limit: 300.00
+  # Online payments (ADR-0019).
+  payments:
+    # "fake" confirms payments of up to R$ 10 by itself and moves no money; "none" turns them off.
+    provider: fake
+    # How long a Pix can be paid after the customer creates it.
+    pix-validity: 30m
+    # Payments one customer may leave waiting at the same time.
+    max-open-per-client: 3
+    # How often the provider is asked about payments still waiting, and about recently expired ones.
+    check-interval: 15s
+    late-check-interval: 10m
   menu:
     pre-order:
       # Pre-orders for a day close at closing-time, days-before days earlier (business-local time).

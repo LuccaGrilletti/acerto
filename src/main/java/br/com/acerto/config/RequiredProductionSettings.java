@@ -9,7 +9,8 @@ import org.springframework.core.env.Environment;
 import java.util.List;
 
 /**
- * Stops the prod profile at startup when a setting it needs is missing, naming every one that is.
+ * Stops the prod profile at startup when a setting it needs is missing, naming every one that is,
+ * or when payments are set to the fake provider, which would write off debts nobody paid (ADR-0019).
  * application-prod.yaml reads them without defaults, but Spring binds an unresolved placeholder as
  * text, so the failure would otherwise be a confusing one from the connection pool.
  */
@@ -28,6 +29,9 @@ class RequiredProductionSettings {
                     .toList();
             if (!missing.isEmpty()) {
                 throw new IllegalStateException("Missing production settings: " + String.join(", ", missing));
+            }
+            if ("fake".equalsIgnoreCase(environment.getProperty("acerto.payments.provider", "").strip())) {
+                throw new IllegalStateException("The fake payment provider cannot run in production");
             }
         };
     }

@@ -37,4 +37,15 @@ class ProductionConfigurationTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("Missing production settings: ACERTO_DB_PASSWORD");
     }
+
+    @Test
+    @DisplayName("The fake payment provider is refused in prod, however it is set")
+    void fakePaymentsRefused() {
+        assertThatThrownBy(() -> prod().run("--ACERTO_DB_URL=jdbc:postgresql://db/acerto",
+                        "--ACERTO_DB_USERNAME=acerto", "--ACERTO_DB_PASSWORD=secret",
+                        "--acerto.payments.provider=FAKE")
+                .close())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("The fake payment provider cannot run in production");
+    }
 }
