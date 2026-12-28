@@ -3,6 +3,7 @@ package br.com.acerto.clientarea;
 import br.com.acerto.auth.AuthenticatedUser;
 import br.com.acerto.auth.Role;
 import br.com.acerto.auth.SecurityConfig;
+import br.com.acerto.payment.OnlinePayments;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +45,25 @@ class ClientAreaControllerTest {
 
     @MockitoBean
     private ClientAreaService service;
+
+    @MockitoBean
+    private OnlinePayments payments;
+
+    @Test
+    @DisplayName("Offers to pay on the home page and the statement only when there is something to pay online")
+    void offersToPay() throws Exception {
+        when(service.home(JANE)).thenReturn(new ClientHome("Jane Doe", new BigDecimal("20.00")));
+        when(service.statement(JANE)).thenReturn(new ClientStatement(new BigDecimal("20.00"), List.of()));
+        for (String path : List.of("/client", "/client/statement")) {
+            when(payments.canPay(JANE.requireClientId())).thenReturn(false);
+            mvc.perform(get(path).with(user(JANE)))
+                    .andExpect(content().string(not(containsString("/client/payments"))));
+
+            when(payments.canPay(JANE.requireClientId())).thenReturn(true);
+            mvc.perform(get(path).with(user(JANE)))
+                    .andExpect(content().string(containsString("href=\"/client/payments\"")));
+        }
+    }
 
     @Test
     @DisplayName("Greets the customer and shows what they owe, with a logout button")

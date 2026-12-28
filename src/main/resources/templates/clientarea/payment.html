@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
+    <title>Pagamento</title>
+</head>
+<body>
+    <header th:replace="~{fragments/layout :: client-header('payments')}"></header>
+
+    <!-- While the payment waits, the script reloads the page when its status changes. -->
+    <main th:attr="data-reloads-when-changed=${payment.open} ? @{/client/payments/{id}/status(id=${payment.id})},
+                   data-status=${payment.status}">
+        <hgroup>
+            <h1>Pagamento com Pix</h1>
+            <p th:text="|R$ ${#numbers.formatDecimal(payment.amount, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</p>
+        </hgroup>
+
+        <th:block th:switch="${payment.status.name()}">
+            <th:block th:case="'CREATED'">
+                <p role="status">Estamos gerando o código Pix. Isso pode levar um ou dois minutos.</p>
+            </th:block>
+
+            <th:block th:case="'PENDING'">
+                <label>
+                    Pix copia e cola
+                    <input type="text" id="pix-code" readonly th:value="${payment.pixCode}">
+                </label>
+                <button type="button" data-copies="pix-code" data-copied-label="Código copiado">Copiar código</button>
+                <p>Cole o código no app do seu banco, em Pix copia e cola.</p>
+                <p role="status" th:text="|Aguardando o pagamento. O código vale até ${#temporals.format(payment.expiresAt, 'HH:mm')}.|">
+                    Aguardando o pagamento.</p>
+            </th:block>
+
+            <th:block th:case="'PAID'">
+                <p role="status" th:text="|Recebemos R$ ${#numbers.formatDecimal(payment.receivedAmount, 1, 'POINT', 2, 'COMMA')}. O valor já está na sua conta.|">
+                    Recebemos o pagamento.</p>
+                <p><a th:href="@{/client/statement}" role="button">Ver extrato</a></p>
+            </th:block>
+
+            <th:block th:case="'EXPIRED'">
+                <p role="status">O prazo deste código terminou. Se você pagou nos últimos minutos, o valor ainda pode entrar:
+                    confira o extrato antes de pagar de novo.</p>
+                <p><a th:href="@{/client/statement}" role="button">Ver extrato</a></p>
+                <p><a th:href="@{/client/payments}">Gerar outro código</a></p>
+            </th:block>
+
+            <th:block th:case="'FAILED'">
+                <p role="alert">Não foi possível gerar o código Pix. Nada foi cobrado.</p>
+                <p><a th:href="@{/client/payments}" role="button">Tentar de novo</a></p>
+            </th:block>
+        </th:block>
+    </main>
+</body>
+</html>
