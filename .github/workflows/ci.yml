@@ -35,7 +35,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+
+      # Maven and the dependencies. Only this job saves them, because it runs the whole build: the jobs
+      # below just read, so none can save an incomplete copy first. Maven Central limits requests,
+      # and a refusal fails the job.
+      - name: Reuse the Maven downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-${{ hashFiles('pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-
 
       # Integration tests start PostgreSQL with Testcontainers, using the runner's Docker.
       - name: Build and run the tests
@@ -64,7 +75,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+
+      - name: Reuse the Maven downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-${{ hashFiles('pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-
 
       # The pages' script, the main flows and accessibility, in the Chrome the runner comes with.
       - name: Run the browser tests
@@ -78,14 +97,28 @@ jobs:
       contents: read
       # To publish the scan to the Security tab.
       security-events: write
+    env:
+      # Where the image build finds the Maven downloads (Dockerfile, smoke-test.sh).
+      ACERTO_MAVEN_CACHE: /home/runner/.m2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      - name: Reuse the Maven downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: maven-${{ hashFiles('pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-
+
       # Built only, never pushed: there is no registry to publish to before the deploy exists.
       - name: Build the image
-        run: docker build --tag acerto:ci .
+        run: |
+          mkdir -p "$ACERTO_MAVEN_CACHE"
+          docker build --build-context maven-cache="$ACERTO_MAVEN_CACHE" --tag acerto:ci .
 
       # Fails on a high or critical vulnerability that has a fix, in the base image or the jar.
       - name: Scan the image

@@ -1,7 +1,15 @@
-# Only for smoke-test.sh, on top of compose.yaml. Some GitHub runners have a process of their own on
+# Only for smoke-test.sh, on top of compose.yaml.
+#
+# The image build gets the Maven downloads CI already has (see the Dockerfile).
+#
+# Some GitHub runners have a process of their own on
 # 127.0.0.2:443, and publishing on every address, as production does, then fails with "address
 # already in use". It also keeps the throwaway stack out of reach of the network.
 services:
+  app:
+    build:
+      additional_contexts:
+        maven-cache: ${ACERTO_MAVEN_CACHE:?set by smoke-test.sh}
   caddy:
     ports: !override
       - "127.0.0.1:80:80"

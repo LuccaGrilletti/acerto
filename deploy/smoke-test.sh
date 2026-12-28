@@ -31,6 +31,10 @@ compose() {
 }
 empty_env="$(mktemp)"
 
+# Maven downloads for the image build: CI gives its own, anywhere else an empty folder will do.
+no_maven_cache="$(mktemp -d)"
+export ACERTO_MAVEN_CACHE="${ACERTO_MAVEN_CACHE:-$no_maven_cache}"
+
 # Who listens on the web ports. Linux only; sudo, where it needs no password, names the processes.
 web_ports() {
     echo "--- who uses ports 80 and 443"
@@ -49,6 +53,7 @@ cleanup() {
     fi
     compose down --volumes --remove-orphans >/dev/null 2>&1 || true
     rm -f "$jar" "$empty_env"
+    rmdir "$no_maven_cache"
     exit "$status"
 }
 trap cleanup EXIT
