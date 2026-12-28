@@ -1,7 +1,7 @@
 # 9. Discounts, promotional prices and clearance sales
 
 - Date: 2026-12-19
-- Status: Accepted
+- Status: Accepted. Published menus accept other edits since [ADR-0017](0017-editing-a-published-menu.md)
 
 ## Context
 

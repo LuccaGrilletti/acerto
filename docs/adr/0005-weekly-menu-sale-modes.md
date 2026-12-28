@@ -1,7 +1,7 @@
 # 5. Weekly menu built from a dish catalog, with stock and pre-order offerings
 
 - Date: 2026-12-18
-- Status: Accepted. Editing after publishing replaced by [ADR-0017](0017-editing-a-published-menu.md)
+- Status: Accepted. Editing after publishing replaced by [ADR-0017](0017-editing-a-published-menu.md); accompaniments added by [ADR-0018](0018-dish-accompaniments.md)
 
 ## Context
 

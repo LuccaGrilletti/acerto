@@ -34,10 +34,10 @@ ink, red margin), a street-market poster (yellow and red, huge prices) and a
   too faint; checked boxes are green for the same reason.
 - **JavaScript where it makes a form easier**, in one file of this origin,
   `js/acerto.js`: options that exclude each other, fields that matter for only
-  one answer, the options of the chosen dish, and the account menu. Pages opt
-  in with `data-` attributes. The rules stay on the server, which validates
-  every form again.
-- **A few classes** (`hero`, `balance`, `links`, `size`, `tag`, `logo`, `account`) join
+  one answer, the options of the chosen dish, rows added to a list, dialogs, a
+  copy button and the account menu. Pages opt in with `data-` attributes. The rules
+  stay on the server, which validates every form again.
+- **A few classes** (such as `hero`, `balance`, `links`, `size` and `tag`) join
   the two of ADR-0014, where one element needs more than one look.
 
 ## Alternatives considered

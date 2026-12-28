@@ -1,7 +1,7 @@
 # 14. Mobile-first layout with Pico CSS, served from this origin
 
 - Date: 2026-12-21
-- Status: Accepted
+- Status: Accepted. Colours, fonts and more classes added by [ADR-0016](0016-visual-identity.md)
 
 ## Context
 
