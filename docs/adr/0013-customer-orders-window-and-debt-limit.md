@@ -1,7 +1,7 @@
 # 13. Customer orders: ordering window, debt limit and the ordering screen
 
 - Date: 2026-12-21
-- Status: Accepted
+- Status: Accepted. Kept by [ADR-0019](0019-online-payments.md) for the first version of online payments: orders stay noted on the account
 
 ## Context
 

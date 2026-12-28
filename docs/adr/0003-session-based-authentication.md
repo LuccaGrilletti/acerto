@@ -1,7 +1,7 @@
 # 3. Session-based authentication with Spring Security
 
 - Date: 2026-10-09
-- Status: Accepted
+- Status: Accepted. The payment webhook is authenticated by mutual TLS instead of a signature since [ADR-0019](0019-online-payments.md)
 
 ## Context
 
