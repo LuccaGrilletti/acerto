@@ -15,6 +15,7 @@
 
         <th:block th:replace="~{fragments/layout :: balance(${home})}"></th:block>
 
+        <p th:if="${canPay}"><a th:href="@{/client/payments}" role="button" class="outline">Pagar com Pix</a></p>
         <p><a th:href="@{/client/order}" role="button">Fazer pedido</a></p>
         <ul class="links">
             <li><a th:href="@{/client/orders}"><strong>Meus pedidos</strong>

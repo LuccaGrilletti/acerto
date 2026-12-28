@@ -10,6 +10,7 @@
         <h1>Extrato</h1>
 
         <th:block th:replace="~{fragments/layout :: balance(${statement})}"></th:block>
+        <p th:if="${canPay}"><a th:href="@{/client/payments}" role="button">Pagar com Pix</a></p>
 
         <table>
             <thead>

@@ -364,11 +364,13 @@ class OnlinePaymentsIntegrationTest {
     @DisplayName("A customer only reaches their own payments")
     void ownPaymentsOnly() {
         OnlinePayment payment = payments.startPix(jane, TWENTY);
-        assertTrue(payments.find(jane, payment.getId()).isPresent());
+        assertEquals(payment.getId(), payments.get(jane, payment.getId()).getId());
+        assertTrue(payments.canPay(jane));
 
         logInAs(john);
-        assertTrue(payments.find(john, payment.getId()).isEmpty());
-        assertThrows(AccessDeniedException.class, () -> payments.find(jane, payment.getId()));
+        assertFalse(payments.canPay(john));
+        assertThrows(OnlinePaymentNotFoundException.class, () -> payments.get(john, payment.getId()));
+        assertThrows(AccessDeniedException.class, () -> payments.get(jane, payment.getId()));
         assertThrows(AccessDeniedException.class, () -> payments.startPix(jane, TWENTY));
         assertThrows(AccessDeniedException.class, () -> payments.open(jane));
         assertThrows(AccessDeniedException.class, () -> payments.payable(jane));

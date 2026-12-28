@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(~{::title})}">
+    <title>Pagar</title>
+</head>
+<body>
+    <header th:replace="~{fragments/layout :: client-header('payments')}"></header>
+
+    <main>
+        <h1>Pagar com Pix</h1>
+
+        <th:block th:if="${payable.signum() > 0}">
+            <p class="balance">Você deve <strong
+                    th:text="|R$ ${#numbers.formatDecimal(payable, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong></p>
+
+            <form th:action="@{/client/payments}" th:object="${form}" method="post">
+                <p th:each="err : ${#fields.globalErrors()}" role="alert" th:text="${err}">Não foi possível.</p>
+                <label>
+                    Quanto você quer pagar (R$)
+                    <input type="number" step="0.01" min="0.01" th:max="${payable}" inputmode="decimal" required
+                           th:field="*{amount}">
+                </label>
+                <p th:if="${#fields.hasErrors('amount')}" role="alert" th:errors="*{amount}">Valor inválido</p>
+                <button type="submit">Gerar código Pix</button>
+            </form>
+        </th:block>
+        <p th:unless="${payable.signum() > 0}">Não há nada a pagar pelo app agora.</p>
+
+        <section th:unless="${#lists.isEmpty(open)}">
+            <h2>Aguardando pagamento</h2>
+            <ul class="links">
+                <li th:each="payment : ${open}">
+                    <a th:href="@{/client/payments/{id}(id=${payment.id})}">
+                        <strong th:text="|R$ ${#numbers.formatDecimal(payment.amount, 1, 'POINT', 2, 'COMMA')}|">R$ 0,00</strong>
+                        <small th:text="|Vale até ${#temporals.format(payment.expiresAt, 'HH:mm')}|">Vale até 10:30</small></a>
+                </li>
+            </ul>
+        </section>
+    </main>
+</body>
+</html>

@@ -41,6 +41,9 @@ class AccessibilityBrowserTest extends BrowserTest {
         button("Confirmar pedido").click();
         checkCurrentPage("/client/orders");
         check("/client/statement");
+        check("/client/payments");
+        button("Gerar código Pix").click();
+        checkCurrentPage("Pix payment");
         check("/password");
 
         openPage();

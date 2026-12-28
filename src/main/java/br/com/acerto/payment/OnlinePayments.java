@@ -8,7 +8,6 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -32,6 +31,11 @@ public class OnlinePayments {
         return settings.enabled() ? recorder.payable(clientId) : BigDecimal.ZERO;
     }
 
+    /** Whether to offer the customer to pay: online payments are on and they owe something. */
+    public boolean canPay(UUID clientId) {
+        return payable(clientId).signum() > 0;
+    }
+
     /**
      * Saves a Pix payment and creates it at the provider. Saved first, so an answer that gets lost
      * leaves a record to ask about. Not transactional, because the provider may take seconds.
@@ -43,8 +47,9 @@ public class OnlinePayments {
         return checker.register(recorder.open(clientId, amount));
     }
 
-    public Optional<OnlinePayment> find(UUID clientId, UUID paymentId) {
-        return payments.findByIdAndClientId(paymentId, clientId);
+    public OnlinePayment get(UUID clientId, UUID paymentId) {
+        return payments.findByIdAndClientId(paymentId, clientId)
+                .orElseThrow(() -> new OnlinePaymentNotFoundException(paymentId));
     }
 
     /** Payments the customer started and can still pay, latest first. */

@@ -122,6 +122,30 @@ function setUpCopyButton(button) {
     });
 }
 
+/**
+ * data-reloads-when-changed="url": asks that address for a status every few seconds and reloads the
+ * page once it differs from data-status. Rests while the page is hidden, such as when the customer
+ * is in the bank's app, and asks at once when they come back.
+ */
+function setUpStatusWatch(watched) {
+    const check = async () => {
+        if (document.hidden) {
+            return;
+        }
+        try {
+            const response = await fetch(watched.dataset.reloadsWhenChanged, {cache: "no-store"});
+            // Redirected: the session ended, and reloading leads to the login.
+            if (response.redirected || (response.ok && await response.text() !== watched.dataset.status)) {
+                location.reload();
+            }
+        } catch {
+            // Offline for a moment: the next try answers.
+        }
+    };
+    setInterval(check, 4000);
+    document.addEventListener("visibilitychange", check);
+}
+
 /** data-adds-row="template id" data-to="list id": appends a copy of the template with the next index. */
 function setUpRowAdder(button) {
     const template = document.getElementById(button.dataset.addsRow);
@@ -151,4 +175,5 @@ window.addEventListener("pageshow", (event) => {
     document.querySelectorAll("dialog").forEach(setUpDialog);
     document.querySelectorAll("[data-adds-row]").forEach(setUpRowAdder);
     document.querySelectorAll("[data-copies]").forEach(setUpCopyButton);
+    document.querySelectorAll("[data-reloads-when-changed]").forEach(setUpStatusWatch);
 });
