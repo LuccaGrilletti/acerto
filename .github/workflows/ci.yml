@@ -51,6 +51,25 @@ jobs:
             target/classes/META-INF/sbom/application.cdx.json
           retention-days: 14
 
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # The pages' script, the main flows and accessibility, in the Chrome the runner comes with.
+      - name: Run the browser tests
+        run: ./mvnw --batch-mode --no-transfer-progress test -Pbrowser
+
   image:
     name: Build and scan the image
     runs-on: ubuntu-latest
