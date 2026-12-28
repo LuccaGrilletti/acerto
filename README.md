@@ -76,6 +76,8 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 | [0014](docs/adr/0014-mobile-first-layout-with-pico.md) | Mobile-first layout with Pico CSS, served from this origin |
 | [0015](docs/adr/0015-login-limits-and-password-rules.md) | Login limits, password rules and password change |
 | [0016](docs/adr/0016-visual-identity.md) | Visual identity: palette, fonts and illustration on top of Pico CSS |
+| [0017](docs/adr/0017-editing-a-published-menu.md) | Editing a published menu within what its orders allow |
+| [0018](docs/adr/0018-dish-accompaniments.md) | Accompaniments of a dish, included or priced |
 
 ## Current state
 
@@ -99,7 +101,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Login limits per e-mail and network, refusal of common passwords and password change (with unit, integration and WebMvc tests)
 - [x] Same layout for the admin screens, with a shared menu
 - [x] Visual identity (palette, fonts, illustration, light and dark) on the login pages and the customer area
-- [ ] Visual identity: finish the admin screens
+- [x] Visual identity: finish the admin screens
 - [ ] Push reminders before the deadline (Web Push)
 - [ ] Card and PIX payments via API (QR code for PIX; webhooks with signature verification and idempotency)
 - [ ] Deployment (planned: AWS Lightsail with Docker Compose, daily `pg_dump` backups to S3)
