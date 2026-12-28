@@ -120,6 +120,8 @@ On Windows PowerShell, use `.\mvnw.cmd spring-boot:run`.
 
 To run the tests, use `./mvnw test` (or `.\mvnw.cmd test`). Docker must be running: the integration tests start a throwaway PostgreSQL with Testcontainers, separate from the compose database.
 
+The browser tests run apart, with `./mvnw test -Pbrowser`: Playwright opens the running application in the Chrome installed on the machine, at phone size, and goes through the customer's order and the admin forms that depend on JavaScript. axe checks the pages against WCAG 2.1 AA, in light and dark mode.
+
 The Maven wrapper refuses a Maven download whose SHA-256 differs from `distributionSha256Sum` in `.mvn/wrapper/maven-wrapper.properties`. Dependabot updates the hash together with the Maven version and rewrites that file without comments, so keep notes about it here. On Linux and macOS the wrapper needs `unzip`: without it, it downloads the `.tar.gz` instead, which fails the check made for the `.zip`.
 
 The compose file exposes Postgres on host port **5433** (to avoid clashing with a local Postgres on 5432). Flyway applies the migrations on startup.

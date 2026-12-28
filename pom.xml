@@ -28,6 +28,8 @@
 	</scm>
 	<properties>
 		<java.version>25</java.version>
+		<!-- Browser tests need Chrome, so they run on their own: ./mvnw test -Pbrowser. -->
+		<excludedGroups>browser</excludedGroups>
 	</properties>
 	<dependencies>
 
@@ -152,7 +154,33 @@
 			<artifactId>testcontainers-junit-jupiter</artifactId>
 			<scope>test</scope>
 		</dependency>
+
+		<!-- Browser tests (package browser): Playwright drives Chrome, axe checks accessibility. -->
+		<dependency>
+			<groupId>com.microsoft.playwright</groupId>
+			<artifactId>playwright</artifactId>
+			<version>1.66.1</version>
+			<scope>test</scope>
+		</dependency>
+
+		<dependency>
+			<groupId>com.deque.html.axe-core</groupId>
+			<artifactId>playwright</artifactId>
+			<version>4.14.1</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
+
+	<profiles>
+		<!-- Only the browser tests, with the Chrome installed on the machine. -->
+		<profile>
+			<id>browser</id>
+			<properties>
+				<groups>browser</groups>
+				<excludedGroups/>
+			</properties>
+		</profile>
+	</profiles>
 
 	<build>
 		<plugins>
