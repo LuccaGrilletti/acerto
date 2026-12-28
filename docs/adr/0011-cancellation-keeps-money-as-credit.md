@@ -1,7 +1,7 @@
 # 11. Cancelling keeps the money as credit; no manual reversals
 
 - Date: 2026-12-19
-- Status: Accepted
+- Status: Accepted. Money taken back by a bank or by the provider gets its own entry type in [ADR-0019](0019-online-payments.md)
 - Supersedes: [ADR-0008](0008-order-cancellation.md)
 
 ## Context

@@ -50,7 +50,7 @@ Design decisions:
 
 - Packages are organized by feature (`client`, `menu`, `order`, `account`, ...), not by technical layer.
 - Pragmatic hexagonal approach: the JPA entity doubles as the domain model and carries its own invariants, and ports are introduced only at real boundaries, such as the client account and the payment gateway ([ADR-0002](docs/adr/0002-jpa-entity-as-domain-model.md)).
-- Authentication is session-based with Spring Security, with CSRF protection on; external webhooks are authenticated by signature, not by session ([ADR-0003](docs/adr/0003-session-based-authentication.md)). Authorization is checked twice: on URL groups (`/admin/**`, `/client/**`) and with `@PreAuthorize` on the services, where a customer may read only their own account.
+- Authentication is session-based with Spring Security, with CSRF protection on; the payment webhook will be authenticated by mutual TLS, not by session ([ADR-0003](docs/adr/0003-session-based-authentication.md), [ADR-0019](docs/adr/0019-online-payments.md)). Authorization is checked twice: on URL groups (`/admin/**`, `/client/**`) and with `@PreAuthorize` on the services, where a customer may read only their own account.
 - Business rules live in services and entities, never in controllers, so a REST layer can be added later without rework.
 - Pages are mobile first and share Thymeleaf fragments; styles come from Pico CSS and one small stylesheet, both served by the app, so the content security policy allows no third-party or inline code ([ADR-0014](docs/adr/0014-mobile-first-layout-with-pico.md)). Colours, fonts and the illustration are described in [ADR-0016](docs/adr/0016-visual-identity.md).
 - Schema is owned by Flyway; Hibernate runs with `ddl-auto: validate`.
@@ -111,7 +111,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Browser tests of the main flows, with accessibility checks
 - [x] Production stack (image, PostgreSQL and Caddy with Docker Compose), smoke tested in CI
 - [ ] Push reminders before the deadline (Web Push)
-- [ ] Card and PIX payments via API (QR code for PIX; webhooks with signature verification and idempotency)
+- [ ] Pix and credit card payments through Efí, Pix first (QR code, webhook over mutual TLS, confirmation by querying the provider) ([ADR-0019](docs/adr/0019-online-payments.md))
 - [ ] Deployment (planned: AWS Lightsail with Docker Compose, daily `pg_dump` backups to S3)
 - [ ] Event sourcing experiment with Axon Framework (separate branch)
 
