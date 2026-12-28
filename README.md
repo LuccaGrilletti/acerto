@@ -17,19 +17,21 @@ Customers pick up meals throughout the month and settle everything at once, so t
 | Area | Choice |
 |---|---|
 | Language / build | Java 25, Maven |
-| Framework | Spring Boot 4.1 (Web MVC, Data JPA, Validation, Security) |
+| Framework | Spring Boot 4.2 (Web MVC, Data JPA, Validation, Security) |
 | Views | Thymeleaf, Pico CSS (classless, served from the app), session-based authentication |
 | Database | PostgreSQL 17 (Docker Compose for local development) |
 | Migrations | Flyway |
-| Other | Lombok |
+| Tests | JUnit, Testcontainers, Playwright with axe (browser and accessibility), JaCoCo |
+| Production | Docker Compose with Caddy for HTTPS |
+| Other | Lombok, Caffeine (login limits, in memory) |
 
-## Domain model (planned)
+## Domain model
 
-`Client`, `User`, `WeeklyMenu`, `MenuItem`, `Order`, `OrderItem`, and the client account ledger (charge, payment and adjustment entries).
+`Client`, `UserAccount`, `Dish`, `WeeklyMenu` and its `MenuOffering`s, `Order` and its `OrderItem`s, and the client account ledger (charge, payment, adjustment, discount and reversal entries).
 
 Design decisions:
 
-- **The balance is never stored.** It is derived from the client account ledger: charges minus payments, plus signed adjustments. This avoids the two values drifting apart ([ADR-0004](docs/adr/0004-derived-account-balance.md)).
+- **The balance is never stored.** It is derived from the client account ledger: charges minus payments and discounts, plus signed adjustments and reversals. This avoids the two values drifting apart ([ADR-0004](docs/adr/0004-derived-account-balance.md)).
 - **Payments are decoupled from orders.** A payment reduces the client's overall balance instead of settling a specific order, which matches how payments actually happen. "Pay on the spot" is a charge and a payment appended together.
 - **The account is an append-only ledger.** Entries are never edited or deleted (a database trigger enforces it); mistakes are fixed with adjustment entries, keeping an auditable trail. The rest of the system talks to it through an interface ([ADR-0001](docs/adr/0001-client-account-as-append-only-ledger.md), [ADR-0006](docs/adr/0006-ledger-entry-schema.md)).
 - **Orders are immutable and pay on the spot by default.** Each order is one client and one day with N items; it appends a charge to the ledger and, unless noted to pay later, a payment. Remaining stock is derived from the items, and concurrent orders cannot oversell thanks to a row lock ([ADR-0007](docs/adr/0007-orders.md)).
@@ -87,7 +89,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Architecture decision records (0001 to 0004)
 - [x] Unit tests for `Client`
 - [x] Client repository, service and CRUD screens (admin, with unit and integration tests)
-- [x] Dish catalog: price per size and allowed modifiers (admin screens, with unit and integration tests)
+- [x] Dish catalog: price per size and allowed options (admin screens, with unit and integration tests)
 - [x] Weekly menu: offerings per day, stock or pre-order, draft and publish (admin screens, with unit and integration tests)
 - [x] Orders placed by the admin: immutable, price snapshot, stock checked with row locks, pay on the spot or noted on the account (admin screens, with unit and integration tests)
 - [x] Order cancellation (separate record; charge and discounts reversed, payment kept as credit) and duplicating an order (admin screens, with unit and integration tests)
@@ -102,6 +104,12 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Same layout for the admin screens, with a shared menu
 - [x] Visual identity (palette, fonts, illustration, light and dark) on the login pages and the customer area
 - [x] Visual identity: finish the admin screens
+- [x] Editing a published menu within what its orders allow, and closing the sales of an offering
+- [x] Accompaniments of a dish, included or charged as extras
+- [x] The day's production split by options and accompaniments, with who ordered
+- [x] Access link copied or sent on WhatsApp from the client list
+- [x] Browser tests of the main flows, with accessibility checks
+- [x] Production stack (image, PostgreSQL and Caddy with Docker Compose), smoke tested in CI
 - [ ] Push reminders before the deadline (Web Push)
 - [ ] Card and PIX payments via API (QR code for PIX; webhooks with signature verification and idempotency)
 - [ ] Deployment (planned: AWS Lightsail with Docker Compose, daily `pg_dump` backups to S3)
@@ -118,9 +126,9 @@ docker compose up -d
 
 On Windows PowerShell, use `.\mvnw.cmd spring-boot:run`.
 
-To run the tests, use `./mvnw test` (or `.\mvnw.cmd test`). Docker must be running: the integration tests start a throwaway PostgreSQL with Testcontainers, separate from the compose database.
+To run the tests, use `./mvnw test` (or `.\mvnw.cmd test`). Docker must be running: the integration tests start a throwaway PostgreSQL with Testcontainers, separate from the compose database and from the same image as production. `./mvnw verify` also writes the coverage report to `target/site/jacoco` and fails if coverage drops below the minimum in `pom.xml`; CI runs this one.
 
-The browser tests run apart, with `./mvnw test -Pbrowser`: Playwright opens the running application in the Chrome installed on the machine, at phone size, and goes through the customer's order and the admin forms that depend on JavaScript. axe checks the pages against WCAG 2.1 AA, in light and dark mode.
+The browser tests run apart, with `./mvnw test -Pbrowser`: Playwright opens the running application in the Chrome installed on the machine, at phone size, and goes through the customer's order and the admin forms that depend on JavaScript. They need Docker too. axe checks the pages against WCAG 2.1 AA, in light and dark mode.
 
 The Maven wrapper refuses a Maven download whose SHA-256 differs from `distributionSha256Sum` in `.mvn/wrapper/maven-wrapper.properties`. Dependabot updates the hash together with the Maven version and rewrites that file without comments, so keep notes about it here. On Linux and macOS the wrapper needs `unzip`: without it, it downloads the `.tar.gz` instead, which fails the check made for the `.zip`.
 
@@ -147,9 +155,19 @@ The business time zone (`acerto.time-zone`), the pre-order deadline (`acerto.men
 docker compose up -d --build
 ```
 
-Compose refuses to start while a setting is missing. Backups and a deploy pipeline are not there yet.
+Compose refuses to start without the domain or the database password. The first admin's e-mail and password are not checked: without them the application starts, but nobody can log in, and the log says so. Remove both from `.env` once the admin exists. Backups and a deploy pipeline are not there yet.
 
-`deploy/smoke-test.sh` starts this stack on `localhost` with throwaway settings (never `deploy/.env`), checks it from outside (HTTPS redirect, security headers, `/actuator` hidden, the visitor's address in the log, JSON logs) and removes it. CI runs it on every pull request; it needs ports 80 and 443 free.
+`deploy/smoke-test.sh` starts this stack on `localhost` with throwaway settings (never `deploy/.env`), checks it from outside (HTTPS redirect, security headers, `/actuator` hidden, the visitor's address in the log, JSON logs) and removes it. CI runs it on every pull request; it needs curl, Python 3 and ports 80 and 443 free.
+
+## Continuous integration
+
+GitHub Actions runs on every pull request, on `main` and once a week ([`ci.yml`](.github/workflows/ci.yml)):
+
+- the build with all tests and the coverage minimum, and the browser tests apart;
+- the application image: built, scanned (a high or critical vulnerability that has a fix fails the build) and smoke tested with the production stack;
+- an audit of the workflows themselves and, on pull requests, a review of the vulnerabilities and licenses of new dependencies.
+
+OpenSSF Scorecard runs in its own workflow. Dependabot proposes updates weekly, seven days after a release at the earliest, except security updates, which do not wait. Major PostgreSQL versions are left out, because they need a dump and restore.
 
 ## Data and privacy
 

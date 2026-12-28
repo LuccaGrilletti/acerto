@@ -8,8 +8,8 @@
 Some dishes come with something on the side, such as shoestring potatoes with
 stroganoff or cheese with pasta. Customers ask to leave it out, and the business
 may want to charge for some of them. The options of ADR-0005 ("sem feijão", "só
-mistura") are a fixed list in the code, which does not fit: the names vary per
-dish, and the admin has to be able to type them.
+mistura", now called "só prato principal") are a fixed list in the code, which
+does not fit: the names vary per dish, and the admin has to be able to type them.
 
 ## Decision
 

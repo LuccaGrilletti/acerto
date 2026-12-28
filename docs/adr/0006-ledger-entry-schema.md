@@ -1,7 +1,7 @@
 # 6. Ledger entry schema and money representation
 
 - Date: 2026-12-19
-- Status: Accepted
+- Status: Accepted. The `DISCOUNT` type was added by [ADR-0009](0009-discounts-promotions-clearance.md); reversals limited to charges and discounts by [ADR-0011](0011-cancellation-keeps-money-as-credit.md)
 
 ## Context
 
