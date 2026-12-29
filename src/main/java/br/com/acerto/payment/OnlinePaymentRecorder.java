@@ -36,10 +36,10 @@ class OnlinePaymentRecorder {
 
     /** Saves a new Pix within the rules. The client is locked, so two at once cannot both pass the limit. */
     @Transactional
-    OnlinePayment open(UUID clientId, BigDecimal amount) {
+    OnlinePayment open(UUID clientId, String payerEmail, BigDecimal amount) {
         clients.lockById(clientId).orElseThrow(() -> new ClientNotFoundException(clientId));
         LocalDateTime now = LocalDateTime.now(clock);
-        OnlinePayment payment = OnlinePayment.pix(clientId, amount, now, settings.pixValidity());
+        OnlinePayment payment = OnlinePayment.pix(clientId, payerEmail, amount, now, settings.pixValidity());
         BigDecimal payable = payable(clientId);
         if (payable.signum() == 0) {
             throw new OnlinePaymentRuleException(OnlinePaymentRule.NOTHING_TO_PAY);
@@ -62,9 +62,9 @@ class OnlinePaymentRecorder {
     }
 
     @Transactional
-    OnlinePayment accepted(UUID paymentId, String pixCode) {
+    OnlinePayment accepted(UUID paymentId, String providerOrderId, String pixCode) {
         OnlinePayment payment = lock(paymentId);
-        payment.accepted(pixCode);
+        payment.accepted(providerOrderId, pixCode);
         return payment;
     }
 

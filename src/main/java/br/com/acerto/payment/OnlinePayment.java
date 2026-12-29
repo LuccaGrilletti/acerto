@@ -36,8 +36,16 @@ public class OnlinePayment {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal amount;
 
-    @Column(name = "provider_id", nullable = false, length = 64)
-    private String providerId;
+    /** Acerto's id for it at the provider, chosen before the provider is called. */
+    @Column(name = "external_reference", nullable = false, length = 64)
+    private String externalReference;
+
+    /** The provider's own id for it, known once the provider accepts it. */
+    @Column(name = "provider_order_id", length = 64)
+    private String providerOrderId;
+
+    @Column(name = "payer_email", nullable = false, length = 254)
+    private String payerEmail;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -64,10 +72,14 @@ public class OnlinePayment {
     @Column(name = "paid_at")
     private LocalDateTime paidAt;
 
-    /** A Pix to be paid within {@code validity}. Its provider id is 32 letters and digits, a valid Pix txid. */
-    public static OnlinePayment pix(UUID clientId, BigDecimal amount, LocalDateTime now, Duration validity) {
+    /** A Pix to be paid within {@code validity}. Its reference is 32 letters and digits, which providers accept. */
+    public static OnlinePayment pix(UUID clientId, String payerEmail, BigDecimal amount, LocalDateTime now,
+                                    Duration validity) {
         if (clientId == null) {
             throw new IllegalArgumentException("Client is required");
+        }
+        if (payerEmail == null || payerEmail.isBlank()) {
+            throw new IllegalArgumentException("Payer e-mail is required");
         }
         if (validity == null || validity.isNegative() || validity.isZero()) {
             throw new IllegalArgumentException("Validity must be positive");
@@ -76,11 +88,17 @@ public class OnlinePayment {
         payment.clientId = clientId;
         payment.method = PaymentMethod.PIX;
         payment.amount = Money.requirePositive(amount, "Payment");
-        payment.providerId = UUID.randomUUID().toString().replace("-", "");
+        payment.payerEmail = payerEmail;
+        payment.externalReference = UUID.randomUUID().toString().replace("-", "");
         payment.status = OnlinePaymentStatus.CREATED;
         payment.createdAt = now;
         payment.expiresAt = now.plus(validity);
         return payment;
+    }
+
+    /** What to ask the provider for. Always the same, whenever it is asked and whatever the configuration then. */
+    PixRequest toRequest() {
+        return new PixRequest(externalReference, amount, payerEmail, Duration.between(createdAt, expiresAt));
     }
 
     public boolean isPaid() {
@@ -97,13 +115,17 @@ public class OnlinePayment {
     }
 
     /** The provider accepted it. Does nothing if the payment already moved on. */
-    void accepted(String pixCode) {
+    void accepted(String providerOrderId, String pixCode) {
         if (status != OnlinePaymentStatus.CREATED) {
             return;
+        }
+        if (providerOrderId == null || providerOrderId.isBlank()) {
+            throw new IllegalArgumentException("Provider order id is required");
         }
         if (pixCode == null || pixCode.isBlank()) {
             throw new IllegalArgumentException("Pix code is required");
         }
+        this.providerOrderId = providerOrderId;
         this.pixCode = pixCode;
         status = OnlinePaymentStatus.PENDING;
     }
@@ -126,12 +148,15 @@ public class OnlinePayment {
     }
 
     /**
-     * The money arrived and is in the ledger as {@code accountEntryId}. Allowed from any state but
-     * paid, also after expiring: the provider's word on money wins over our own clock.
+     * The money arrived and is in the ledger as {@code accountEntryId}. Allowed for any payment the
+     * provider accepted, also after expiring: the provider's word on money wins over our own clock.
      */
     void confirmed(Receipt receipt, UUID accountEntryId) {
         if (isPaid()) {
             throw new IllegalStateException("Payment " + id + " is already confirmed");
+        }
+        if (providerOrderId == null) {
+            throw new IllegalStateException("Payment " + id + " was never accepted by the provider");
         }
         if (accountEntryId == null) {
             throw new IllegalArgumentException("Ledger entry is required");

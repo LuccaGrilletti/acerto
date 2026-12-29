@@ -39,12 +39,14 @@ public class OnlinePayments {
     /**
      * Saves a Pix payment and creates it at the provider. Saved first, so an answer that gets lost
      * leaves a record to ask about. Not transactional, because the provider may take seconds.
+     *
+     * @param payerEmail the customer's login e-mail, which the provider requires (ADR-0020)
      */
-    public OnlinePayment startPix(UUID clientId, BigDecimal amount) {
+    public OnlinePayment startPix(UUID clientId, String payerEmail, BigDecimal amount) {
         if (!settings.enabled()) {
             throw new OnlinePaymentRuleException(OnlinePaymentRule.UNAVAILABLE);
         }
-        return checker.register(recorder.open(clientId, amount));
+        return checker.register(recorder.open(clientId, payerEmail, amount));
     }
 
     public OnlinePayment get(UUID clientId, UUID paymentId) {

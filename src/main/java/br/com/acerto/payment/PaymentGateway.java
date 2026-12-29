@@ -1,27 +1,26 @@
 package br.com.acerto.payment;
 
-import java.math.BigDecimal;
-import java.time.Duration;
 import java.util.Optional;
 
 /**
- * The payment provider (ADR-0019). Both methods may take seconds, so they are never called inside a
- * database transaction.
+ * The payment provider (ADR-0019, ADR-0020). Both methods may take seconds, so they are never called
+ * inside a database transaction.
  */
 public interface PaymentGateway {
 
     /**
-     * Creates a Pix payment under the id chosen by Acerto.
+     * Creates a Pix payment. Repeating the same request returns the payment that already exists.
      *
-     * @throws PaymentRefusedException     the provider answered no: the payment does not exist there
-     * @throws PaymentUnavailableException no clear answer: the payment may exist, so query it by id
+     * @throws PaymentRefusedException     the provider answered no: there is nothing the customer can pay
+     * @throws PaymentUnavailableException no clear answer: the payment may exist, so repeat the request
      */
-    ProviderPayment createPix(String providerId, BigDecimal amount, Duration validity);
+    ProviderPayment createPix(PixRequest request);
 
     /**
      * The payment's current state, the only proof that it was paid. Empty if the provider does not know it.
      *
+     * @param orderId the provider's own id, from {@link ProviderPayment#orderId()}
      * @throws PaymentUnavailableException no clear answer
      */
-    Optional<ProviderPayment> find(String providerId);
+    Optional<ProviderPayment> find(String orderId);
 }

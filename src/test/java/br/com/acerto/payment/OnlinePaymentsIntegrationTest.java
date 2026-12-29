@@ -47,8 +47,9 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -63,6 +64,7 @@ import static org.mockito.Mockito.when;
 class OnlinePaymentsIntegrationTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 28, 10, 0);
+    private static final String EMAIL = "client@example.com";
     private static final BigDecimal DEBT = new BigDecimal("50.00");
     private static final BigDecimal TWENTY = new BigDecimal("20.00");
 
@@ -109,8 +111,9 @@ class OnlinePaymentsIntegrationTest {
         john = clientService.register("John Doe", "11888880000").getId();
         account.charge(jane, DEBT, "Pedido");
         logInAs(jane);
-        when(gateway.createPix(anyString(), any(), any())).thenReturn(unpaid());
-        when(gateway.find(anyString())).thenReturn(Optional.of(unpaid()));
+        when(gateway.createPix(any())).thenAnswer(call -> unpaid(call.<PixRequest>getArgument(0)));
+        when(gateway.find(anyString()))
+                .thenAnswer(call -> Optional.of(new ProviderPayment(call.getArgument(0), "code", Optional.empty())));
     }
 
     @AfterEach
@@ -124,18 +127,19 @@ class OnlinePaymentsIntegrationTest {
     }
 
     private static void logInAs(UUID clientId) {
-        var user = new AuthenticatedUser(UUID.randomUUID(), clientId, "client@example.com", Role.CLIENT, true, null);
+        var user = new AuthenticatedUser(UUID.randomUUID(), clientId, EMAIL, Role.CLIENT, true, null);
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities()));
     }
 
-    private static ProviderPayment unpaid() {
-        return new ProviderPayment("code", Optional.empty());
+    private static ProviderPayment unpaid(PixRequest request) {
+        return new ProviderPayment("ORD" + request.externalReference(), "code", Optional.empty());
     }
 
     private void providerReceived(OnlinePayment payment, String amount, LocalDateTime paidAt) {
-        when(gateway.find(payment.getProviderId())).thenReturn(Optional.of(new ProviderPayment("code",
-                Optional.of(new Receipt(new BigDecimal(amount), "E" + payment.getProviderId(), paidAt)))));
+        String orderId = payment.getProviderOrderId();
+        when(gateway.find(orderId)).thenReturn(Optional.of(new ProviderPayment(orderId, "code",
+                Optional.of(new Receipt(new BigDecimal(amount), "E" + orderId, paidAt)))));
     }
 
     /** Runs the job as its timer does, with nobody logged in. */
@@ -168,11 +172,13 @@ class OnlinePaymentsIntegrationTest {
     @Test
     @DisplayName("Starting a payment creates it at the provider and changes no balance")
     void startsPayment() {
-        OnlinePayment payment = payments.startPix(jane, TWENTY);
+        OnlinePayment payment = payments.startPix(jane, EMAIL, TWENTY);
 
         assertEquals(OnlinePaymentStatus.PENDING, payment.getStatus());
         assertEquals("code", payment.getPixCode());
-        verify(gateway).createPix(payment.getProviderId(), TWENTY, Duration.ofMinutes(30));
+        assertEquals("ORD" + payment.getExternalReference(), payment.getProviderOrderId());
+        verify(gateway).createPix(
+                new PixRequest(payment.getExternalReference(), TWENTY, EMAIL, Duration.ofMinutes(30)));
         assertBalance("50.00");
         assertEquals(List.of(payment.getId()), payments.open(jane).stream().map(OnlinePayment::getId).toList());
     }
@@ -180,7 +186,7 @@ class OnlinePaymentsIntegrationTest {
     @Test
     @DisplayName("Once the provider confirms, the job credits the client, linked to the ledger entry")
     void jobConfirms() {
-        OnlinePayment payment = payments.startPix(jane, TWENTY);
+        OnlinePayment payment = payments.startPix(jane, EMAIL, TWENTY);
         runJob();
         assertStatus(OnlinePaymentStatus.PENDING, payment);
 
@@ -200,12 +206,13 @@ class OnlinePaymentsIntegrationTest {
     @Test
     @DisplayName("Many confirmations at the same time credit the client once")
     void concurrentConfirmationsCreditOnce() throws Exception {
-        OnlinePayment payment = payments.startPix(jane, TWENTY);
+        OnlinePayment payment = payments.startPix(jane, EMAIL, TWENTY);
         int checks = 8;
         CyclicBarrier allAnswered = new CyclicBarrier(checks);
-        var paid = Optional.of(new ProviderPayment("code", Optional.of(new Receipt(TWENTY, "E1", NOW))));
+        var paid = Optional.of(new ProviderPayment(payment.getProviderOrderId(), "code",
+                Optional.of(new Receipt(TWENTY, "E1", NOW))));
         // Every check gets the "paid" answer before any of them records it.
-        when(gateway.find(payment.getProviderId())).thenAnswer(call -> {
+        when(gateway.find(payment.getProviderOrderId())).thenAnswer(call -> {
             allAnswered.await(20, TimeUnit.SECONDS);
             return paid;
         });
@@ -226,50 +233,69 @@ class OnlinePaymentsIntegrationTest {
     }
 
     @Test
-    @DisplayName("A lost answer keeps the payment, and the job finds it at the provider")
+    @DisplayName("After a lost answer, the job sends the same request again, whatever time it has left")
     void recoversFromLostAnswer() {
-        when(gateway.createPix(anyString(), any(), any()))
-                .thenThrow(new PaymentUnavailableException("timeout", null));
-        OnlinePayment payment = payments.startPix(jane, TWENTY);
+        doThrow(new PaymentUnavailableException("timeout", null))
+                .doAnswer(call -> unpaid(call.getArgument(0)))
+                .when(gateway).createPix(any());
+        OnlinePayment payment = payments.startPix(jane, EMAIL, TWENTY);
         assertEquals(OnlinePaymentStatus.CREATED, payment.getStatus());
 
         runJob();
-        verify(gateway, never()).find(anyString());
+        verify(gateway, times(1)).createPix(any());
 
         clock.set(NOW.plusMinutes(2));
         runJob();
+
+        verify(gateway, times(2)).createPix(
+                new PixRequest(payment.getExternalReference(), TWENTY, EMAIL, Duration.ofMinutes(30)));
+        verify(gateway, never()).find(anyString());
         assertStatus(OnlinePaymentStatus.PENDING, payment);
     }
 
     @Test
-    @DisplayName("A payment that never reached the provider is created there, with the time it has left")
-    void createsMissingPayment() {
-        when(gateway.createPix(anyString(), any(), any()))
-                .thenThrow(new PaymentUnavailableException("timeout", null)).thenReturn(unpaid());
-        when(gateway.find(anyString())).thenReturn(Optional.empty());
-        OnlinePayment payment = payments.startPix(jane, TWENTY);
+    @DisplayName("A payment the provider never answered about expires without being created late")
+    void unansweredExpires() {
+        doThrow(new PaymentUnavailableException("timeout", null)).when(gateway).createPix(any());
+        OnlinePayment payment = payments.startPix(jane, EMAIL, TWENTY);
 
-        clock.set(NOW.plusMinutes(2));
+        clock.set(NOW.plusMinutes(30));
+        runJob();
+        job.checkExpired();
+
+        assertStatus(OnlinePaymentStatus.EXPIRED, payment);
+        verify(gateway, times(1)).createPix(any());
+        verify(gateway, never()).find(anyString());
+    }
+
+    @Test
+    @DisplayName("A payment the provider no longer knows still expires")
+    void unknownToProviderExpires() {
+        OnlinePayment payment = payments.startPix(jane, EMAIL, TWENTY);
+        when(gateway.find(anyString())).thenReturn(Optional.empty());
+        runJob();
+        assertStatus(OnlinePaymentStatus.PENDING, payment);
+
+        clock.set(NOW.plusMinutes(30));
         runJob();
 
-        verify(gateway).createPix(payment.getProviderId(), TWENTY, Duration.ofMinutes(28));
-        assertStatus(OnlinePaymentStatus.PENDING, payment);
+        assertStatus(OnlinePaymentStatus.EXPIRED, payment);
     }
 
     @Test
     @DisplayName("A refusal by the provider closes the payment")
     void refusedByProvider() {
-        when(gateway.createPix(anyString(), any(), any())).thenThrow(new PaymentRefusedException("no"));
+        doThrow(new PaymentRefusedException("no")).when(gateway).createPix(any());
 
-        assertEquals(OnlinePaymentStatus.FAILED, payments.startPix(jane, TWENTY).getStatus());
+        assertEquals(OnlinePaymentStatus.FAILED, payments.startPix(jane, EMAIL, TWENTY).getStatus());
         assertTrue(payments.open(jane).isEmpty());
     }
 
     @Test
     @DisplayName("At the end of its time, a payment is asked about once more before it expires")
     void lastQueryBeforeExpiring() {
-        OnlinePayment unpaid = payments.startPix(jane, TWENTY);
-        OnlinePayment paidAtTheEnd = payments.startPix(jane, new BigDecimal("5.00"));
+        OnlinePayment unpaid = payments.startPix(jane, EMAIL, TWENTY);
+        OnlinePayment paidAtTheEnd = payments.startPix(jane, EMAIL, new BigDecimal("5.00"));
         providerReceived(paidAtTheEnd, "5.00", NOW.plusMinutes(29));
 
         clock.set(NOW.plusMinutes(30));
@@ -283,7 +309,7 @@ class OnlinePaymentsIntegrationTest {
     @Test
     @DisplayName("Money the provider confirms after the payment expired is credited")
     void confirmedAfterExpiring() {
-        OnlinePayment payment = payments.startPix(jane, TWENTY);
+        OnlinePayment payment = payments.startPix(jane, EMAIL, TWENTY);
         clock.set(NOW.plusMinutes(30));
         runJob();
         assertStatus(OnlinePaymentStatus.EXPIRED, payment);
@@ -298,12 +324,12 @@ class OnlinePaymentsIntegrationTest {
     @Test
     @DisplayName("The ledger gets what arrived: less leaves debt, more becomes credit")
     void creditsWhatArrived() {
-        OnlinePayment less = payments.startPix(jane, TWENTY);
+        OnlinePayment less = payments.startPix(jane, EMAIL, TWENTY);
         providerReceived(less, "15.00", NOW);
         runJob();
         assertBalance("35.00");
 
-        OnlinePayment more = payments.startPix(jane, TWENTY);
+        OnlinePayment more = payments.startPix(jane, EMAIL, TWENTY);
         providerReceived(more, "40.00", NOW);
         runJob();
         assertBalance("-5.00");
@@ -314,7 +340,7 @@ class OnlinePaymentsIntegrationTest {
     @DisplayName("A payment dated tomorrow by the provider's clock is recorded today")
     void providerClockAhead() {
         clock.set(LocalDate.of(2026, 12, 28).atTime(23, 59, 59));
-        OnlinePayment payment = payments.startPix(jane, TWENTY);
+        OnlinePayment payment = payments.startPix(jane, EMAIL, TWENTY);
         providerReceived(payment, "20.00", LocalDate.of(2026, 12, 29).atStartOfDay());
 
         runJob();
@@ -325,9 +351,9 @@ class OnlinePaymentsIntegrationTest {
     @Test
     @DisplayName("One payment failing to be checked does not stop the others")
     void failureIsIsolated() {
-        OnlinePayment broken = payments.startPix(jane, TWENTY);
-        OnlinePayment fine = payments.startPix(jane, TWENTY);
-        when(gateway.find(broken.getProviderId())).thenThrow(new PaymentUnavailableException("down", null));
+        OnlinePayment broken = payments.startPix(jane, EMAIL, TWENTY);
+        OnlinePayment fine = payments.startPix(jane, EMAIL, TWENTY);
+        when(gateway.find(broken.getProviderOrderId())).thenThrow(new PaymentUnavailableException("down", null));
         providerReceived(fine, "20.00", NOW);
 
         runJob();
@@ -340,30 +366,30 @@ class OnlinePaymentsIntegrationTest {
     @DisplayName("Pays the balance in full or in part, never more than what is owed")
     void limitedToDebt() {
         assertEquals(DEBT, payments.payable(jane));
-        assertRule(OnlinePaymentRule.AMOUNT_ABOVE_DEBT, () -> payments.startPix(jane, new BigDecimal("50.01")));
-        assertEquals(OnlinePaymentStatus.PENDING, payments.startPix(jane, DEBT).getStatus());
+        assertRule(OnlinePaymentRule.AMOUNT_ABOVE_DEBT, () -> payments.startPix(jane, EMAIL, new BigDecimal("50.01")));
+        assertEquals(OnlinePaymentStatus.PENDING, payments.startPix(jane, EMAIL, DEBT).getStatus());
 
         logInAs(john);
         assertEquals(0, payments.payable(john).signum());
-        assertRule(OnlinePaymentRule.NOTHING_TO_PAY, () -> payments.startPix(john, BigDecimal.ONE));
+        assertRule(OnlinePaymentRule.NOTHING_TO_PAY, () -> payments.startPix(john, EMAIL, BigDecimal.ONE));
     }
 
     @Test
     @DisplayName("Limits how many payments wait at once; an expired one leaves room")
     void limitsOpenPayments() {
         for (int i = 0; i < 3; i++) {
-            payments.startPix(jane, BigDecimal.ONE);
+            payments.startPix(jane, EMAIL, BigDecimal.ONE);
         }
-        assertRule(OnlinePaymentRule.TOO_MANY_OPEN, () -> payments.startPix(jane, BigDecimal.ONE));
+        assertRule(OnlinePaymentRule.TOO_MANY_OPEN, () -> payments.startPix(jane, EMAIL, BigDecimal.ONE));
 
         clock.set(NOW.plusMinutes(30));
-        assertEquals(OnlinePaymentStatus.PENDING, payments.startPix(jane, BigDecimal.ONE).getStatus());
+        assertEquals(OnlinePaymentStatus.PENDING, payments.startPix(jane, EMAIL, BigDecimal.ONE).getStatus());
     }
 
     @Test
     @DisplayName("A customer only reaches their own payments")
     void ownPaymentsOnly() {
-        OnlinePayment payment = payments.startPix(jane, TWENTY);
+        OnlinePayment payment = payments.startPix(jane, EMAIL, TWENTY);
         assertEquals(payment.getId(), payments.get(jane, payment.getId()).getId());
         assertTrue(payments.canPay(jane));
 
@@ -371,7 +397,7 @@ class OnlinePaymentsIntegrationTest {
         assertFalse(payments.canPay(john));
         assertThrows(OnlinePaymentNotFoundException.class, () -> payments.get(john, payment.getId()));
         assertThrows(AccessDeniedException.class, () -> payments.get(jane, payment.getId()));
-        assertThrows(AccessDeniedException.class, () -> payments.startPix(jane, TWENTY));
+        assertThrows(AccessDeniedException.class, () -> payments.startPix(jane, EMAIL, TWENTY));
         assertThrows(AccessDeniedException.class, () -> payments.open(jane));
         assertThrows(AccessDeniedException.class, () -> payments.payable(jane));
     }
