@@ -112,6 +112,20 @@ class AccessLinkControllerTest {
     }
 
     @Test
+    @DisplayName("Tells the limit when the e-mail is too long")
+    void refusesLongEmail() throws Exception {
+        when(service.inspect(TOKEN)).thenReturn(Optional.of(NEW_LOGIN));
+
+        mvc.perform(post("/access/{token}", TOKEN).with(csrf())
+                        .param("email", "a".repeat(117) + "@example.com")
+                        .param("password", PASSWORD).param("passwordConfirmation", PASSWORD))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeHasFieldErrorCode("form", "email", "invalid"))
+                .andExpect(content().string(containsString("com até 128 caracteres")));
+        verify(service, never()).redeem(anyString(), any(), anyString());
+    }
+
+    @Test
     @DisplayName("On a reset the password is checked against the current login")
     void resetRefusesPasswordFromLogin() throws Exception {
         when(service.inspect(TOKEN)).thenReturn(Optional.of(RESET));
