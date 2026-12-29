@@ -19,25 +19,29 @@ class FakePaymentGatewayTest {
     private final MutableClock clock = new MutableClock(NOW, ZoneId.of("America/Sao_Paulo"));
     private final FakePaymentGateway gateway = new FakePaymentGateway(clock);
 
+    private static PixRequest pix(String amount) {
+        return new PixRequest("a", new BigDecimal(amount), "jane@example.com", VALIDITY);
+    }
+
     @Test
     @DisplayName("Confirms up to R$ 10 by itself after a few seconds")
     void confirmsSmallAmounts() {
-        ProviderPayment created = gateway.createPix("a", new BigDecimal("10.00"), VALIDITY);
+        ProviderPayment created = gateway.createPix(pix("10.00"));
         assertTrue(created.receipt().isEmpty());
 
         clock.set(NOW.plus(FakePaymentGateway.CONFIRMED_AFTER));
 
-        Receipt receipt = gateway.find("a").orElseThrow().receipt().orElseThrow();
+        Receipt receipt = gateway.find(created.orderId()).orElseThrow().receipt().orElseThrow();
         assertEquals(new BigDecimal("10.00"), receipt.amount());
     }
 
     @Test
     @DisplayName("Never confirms more than R$ 10, and does not know other payments")
     void leavesLargeAmountsUnpaid() {
-        gateway.createPix("a", new BigDecimal("10.01"), VALIDITY);
+        String orderId = gateway.createPix(pix("10.01")).orderId();
         clock.set(NOW.plusHours(1));
 
-        assertTrue(gateway.find("a").orElseThrow().receipt().isEmpty());
+        assertTrue(gateway.find(orderId).orElseThrow().receipt().isEmpty());
         assertTrue(gateway.find("b").isEmpty());
     }
 }

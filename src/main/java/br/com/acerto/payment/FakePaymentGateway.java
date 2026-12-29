@@ -12,8 +12,8 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * A provider that exists only in memory, for development and tests. Like Efí's test environment, it
- * confirms payments of up to R$ 10 by itself, here after a few seconds; larger ones are never paid.
+ * A provider that exists only in memory, for development and tests. It confirms payments of up
+ * to R$ 10 by itself after a few seconds; larger ones are never paid.
  * No money moves, so production refuses it at startup.
  */
 @Component
@@ -34,20 +34,21 @@ class FakePaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public ProviderPayment createPix(String providerId, BigDecimal amount, Duration validity) {
-        payments.putIfAbsent(providerId, new Pix(amount, LocalDateTime.now(clock)));
-        return find(providerId).orElseThrow();
+    public ProviderPayment createPix(PixRequest request) {
+        String orderId = "ORD" + request.externalReference();
+        payments.putIfAbsent(orderId, new Pix(request.amount(), LocalDateTime.now(clock)));
+        return find(orderId).orElseThrow();
     }
 
     @Override
-    public Optional<ProviderPayment> find(String providerId) {
-        return Optional.ofNullable(payments.get(providerId))
-                .map(pix -> new ProviderPayment("PIX-DE-TESTE-" + providerId, receiptOf(providerId, pix)));
+    public Optional<ProviderPayment> find(String orderId) {
+        return Optional.ofNullable(payments.get(orderId))
+                .map(pix -> new ProviderPayment(orderId, "PIX-DE-TESTE-" + orderId, receiptOf(orderId, pix)));
     }
 
-    private Optional<Receipt> receiptOf(String providerId, Pix pix) {
+    private Optional<Receipt> receiptOf(String orderId, Pix pix) {
         LocalDateTime paidAt = pix.createdAt().plus(CONFIRMED_AFTER);
         boolean paid = pix.amount().compareTo(CONFIRMED_UP_TO) <= 0 && !LocalDateTime.now(clock).isBefore(paidAt);
-        return paid ? Optional.of(new Receipt(pix.amount(), "E" + providerId, paidAt)) : Optional.empty();
+        return paid ? Optional.of(new Receipt(pix.amount(), "E" + orderId, paidAt)) : Optional.empty();
     }
 }

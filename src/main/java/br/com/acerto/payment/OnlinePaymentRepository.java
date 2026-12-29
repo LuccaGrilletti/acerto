@@ -39,9 +39,11 @@ interface OnlinePaymentRepository extends JpaRepository<OnlinePayment, UUID> {
             order by p.createdAt""")
     List<UUID> findIdsToCheck(@Param("unansweredBefore") LocalDateTime unansweredBefore);
 
+    /** Only payments the provider accepted: nobody could pay the others. */
     @Query("""
             select p.id from OnlinePayment p
             where p.status = OnlinePaymentStatus.EXPIRED and p.expiresAt > :since
+              and p.providerOrderId is not null
             order by p.createdAt""")
     List<UUID> findIdsExpiredSince(@Param("since") LocalDateTime since);
 }

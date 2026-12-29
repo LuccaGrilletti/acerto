@@ -52,7 +52,8 @@ public class ClientPaymentsController {
         UUID clientId = user.requireClientId();
         if (!result.hasErrors()) {
             try {
-                return "redirect:/client/payments/" + payments.startPix(clientId, form.getAmount()).getId();
+                OnlinePayment payment = payments.startPix(clientId, user.getUsername(), form.getAmount());
+                return "redirect:/client/payments/" + payment.getId();
             } catch (OnlinePaymentRuleException e) {
                 result.reject(e.getRule().name(), e.getRule().getMessage());
             }

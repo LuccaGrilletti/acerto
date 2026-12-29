@@ -29,7 +29,8 @@ class OnlinePaymentsDisabledTest {
 
         assertEquals(BigDecimal.ZERO, payments.payable(client));
         assertTrue(payments.open(client).isEmpty());
-        var refused = assertThrows(OnlinePaymentRuleException.class, () -> payments.startPix(client, BigDecimal.TEN));
+        var refused = assertThrows(OnlinePaymentRuleException.class,
+                () -> payments.startPix(client, "jane@example.com", BigDecimal.TEN));
         assertEquals(OnlinePaymentRule.UNAVAILABLE, refused.getRule());
         verifyNoInteractions(repository, recorder, checker);
     }

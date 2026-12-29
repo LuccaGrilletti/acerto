@@ -15,14 +15,15 @@ class OnlinePaymentTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 28, 10, 0);
     private static final Duration VALIDITY = Duration.ofMinutes(30);
     private static final LocalDateTime EXPIRY = NOW.plus(VALIDITY);
+    private static final String EMAIL = "jane@example.com";
     private static final Receipt RECEIPT = new Receipt(new BigDecimal("20"), "E1", NOW.plusMinutes(2));
 
     private static OnlinePayment pix() {
-        return OnlinePayment.pix(UUID.randomUUID(), new BigDecimal("20"), NOW, VALIDITY);
+        return OnlinePayment.pix(UUID.randomUUID(), EMAIL, new BigDecimal("20"), NOW, VALIDITY);
     }
 
     @Test
-    @DisplayName("A new Pix is open, expires after its validity and has an id valid as a Pix txid")
+    @DisplayName("A new Pix is open, expires after its validity and has a reference of letters and digits")
     void startsOpen() {
         OnlinePayment payment = pix();
 
@@ -30,32 +31,55 @@ class OnlinePaymentTest {
         assertTrue(payment.isOpen());
         assertEquals(new BigDecimal("20.00"), payment.getAmount());
         assertEquals(EXPIRY, payment.getExpiresAt());
-        assertTrue(payment.getProviderId().matches("[a-zA-Z0-9]{26,35}"));
-        assertNotEquals(payment.getProviderId(), pix().getProviderId());
+        assertTrue(payment.getExternalReference().matches("[a-zA-Z0-9]{26,35}"));
+        assertNotEquals(payment.getExternalReference(), pix().getExternalReference());
     }
 
     @Test
-    @DisplayName("Needs a client, a positive amount and a positive validity")
+    @DisplayName("Needs a client, an e-mail, a positive amount and a positive validity")
     void rejectsInvalid() {
         UUID client = UUID.randomUUID();
-        assertThrows(IllegalArgumentException.class, () -> OnlinePayment.pix(null, BigDecimal.TEN, NOW, VALIDITY));
-        assertThrows(IllegalArgumentException.class, () -> OnlinePayment.pix(client, BigDecimal.ZERO, NOW, VALIDITY));
-        assertThrows(IllegalArgumentException.class, () -> OnlinePayment.pix(client, BigDecimal.TEN, NOW, null));
         assertThrows(IllegalArgumentException.class,
-                () -> OnlinePayment.pix(client, BigDecimal.TEN, NOW, Duration.ZERO));
+                () -> OnlinePayment.pix(null, EMAIL, BigDecimal.TEN, NOW, VALIDITY));
+        assertThrows(IllegalArgumentException.class,
+                () -> OnlinePayment.pix(client, EMAIL, BigDecimal.ZERO, NOW, VALIDITY));
+        assertThrows(IllegalArgumentException.class, () -> OnlinePayment.pix(client, EMAIL, BigDecimal.TEN, NOW, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> OnlinePayment.pix(client, EMAIL, BigDecimal.TEN, NOW, Duration.ZERO));
+        assertThrows(IllegalArgumentException.class,
+                () -> OnlinePayment.pix(client, " ", BigDecimal.TEN, NOW, VALIDITY));
+    }
+
+    @Test
+    @DisplayName("Asks the provider for its whole validity, and never logs the e-mail")
+    void request() {
+        OnlinePayment payment = pix();
+
+        PixRequest request = payment.toRequest();
+
+        assertEquals(new PixRequest(payment.getExternalReference(), new BigDecimal("20.00"), EMAIL, VALIDITY), request);
+        assertFalse(request.toString().contains(EMAIL));
+    }
+
+    @Test
+    @DisplayName("Cannot be confirmed if the provider never accepted it")
+    void confirmedNeedsOrder() {
+        assertThrows(IllegalStateException.class, () -> pix().confirmed(RECEIPT, UUID.randomUUID()));
     }
 
     @Test
     @DisplayName("Waits for the customer once the provider accepts it, with the code to pay")
     void accepted() {
         OnlinePayment payment = pix();
-        assertThrows(IllegalArgumentException.class, () -> payment.accepted(" "));
+        assertThrows(IllegalArgumentException.class, () -> payment.accepted("ORD1", " "));
+        assertThrows(IllegalArgumentException.class, () -> payment.accepted(" ", "code"));
 
-        payment.accepted("code");
-        payment.accepted("another");
+        payment.accepted("ORD1", "code");
+        payment.accepted("ORD2", "another");
 
         assertEquals(OnlinePaymentStatus.PENDING, payment.getStatus());
         assertEquals("code", payment.getPixCode());
+        assertEquals("ORD1", payment.getProviderOrderId());
     }
 
     @Test
@@ -67,7 +91,7 @@ class OnlinePaymentTest {
         assertFalse(refused.isOpen());
 
         OnlinePayment accepted = pix();
-        accepted.accepted("code");
+        accepted.accepted("ORD1", "code");
         accepted.refused();
         assertEquals(OnlinePaymentStatus.PENDING, accepted.getStatus());
     }
@@ -76,7 +100,7 @@ class OnlinePaymentTest {
     @DisplayName("Expires only when its time is over")
     void expires() {
         OnlinePayment payment = pix();
-        payment.accepted("code");
+        payment.accepted("ORD1", "code");
         assertThrows(IllegalStateException.class, () -> payment.expire(EXPIRY.minusNanos(1)));
 
         payment.expire(EXPIRY);
@@ -88,7 +112,7 @@ class OnlinePaymentTest {
     @DisplayName("Money that arrives after it expired still counts, and paid is final")
     void confirmedAfterExpiring() {
         OnlinePayment payment = pix();
-        payment.accepted("code");
+        payment.accepted("ORD1", "code");
         payment.expire(EXPIRY);
         UUID entry = UUID.randomUUID();
         assertThrows(IllegalArgumentException.class, () -> payment.confirmed(RECEIPT, null));

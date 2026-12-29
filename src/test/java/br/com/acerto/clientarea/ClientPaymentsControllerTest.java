@@ -65,7 +65,7 @@ class ClientPaymentsControllerTest {
     }
 
     private static OnlinePayment payment(OnlinePaymentStatus status) {
-        OnlinePayment payment = OnlinePayment.pix(CLIENT, new BigDecimal("20"),
+        OnlinePayment payment = OnlinePayment.pix(CLIENT, JANE.getUsername(), new BigDecimal("20"),
                 LocalDateTime.of(2026, 12, 28, 10, 0), Duration.ofMinutes(30));
         ReflectionTestUtils.setField(payment, "id", PAYMENT);
         ReflectionTestUtils.setField(payment, "status", status);
@@ -100,7 +100,7 @@ class ClientPaymentsControllerTest {
     @Test
     @DisplayName("Starts the payment for the session's client, whatever the request says, and shows it")
     void starts() throws Exception {
-        when(payments.startPix(CLIENT, new BigDecimal("20.00"))).thenReturn(payment(OnlinePaymentStatus.PENDING));
+        when(payments.startPix(CLIENT, "jane@example.com", new BigDecimal("20.00"))).thenReturn(payment(OnlinePaymentStatus.PENDING));
 
         mvc.perform(post("/client/payments").with(user(JANE)).with(csrf())
                         .param("amount", "20.00").param("clientId", UUID.randomUUID().toString()))
@@ -114,13 +114,13 @@ class ClientPaymentsControllerTest {
         mvc.perform(post("/client/payments").with(user(JANE)).with(csrf()).param("amount", amount))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("role=\"alert\"")));
-        verify(payments, never()).startPix(any(), any());
+        verify(payments, never()).startPix(any(), any(), any());
     }
 
     @Test
     @DisplayName("Explains a broken rule on the form")
     void explainsRule() throws Exception {
-        when(payments.startPix(any(), any()))
+        when(payments.startPix(any(), any(), any()))
                 .thenThrow(new OnlinePaymentRuleException(OnlinePaymentRule.AMOUNT_ABOVE_DEBT));
 
         mvc.perform(post("/client/payments").with(user(JANE)).with(csrf()).param("amount", "2000"))
