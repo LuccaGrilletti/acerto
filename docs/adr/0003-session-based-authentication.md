@@ -1,7 +1,7 @@
 # 3. Session-based authentication with Spring Security
 
 - Date: 2026-10-09
-- Status: Accepted. The payment webhook is authenticated by mutual TLS instead of a signature since [ADR-0019](0019-online-payments.md)
+- Status: Accepted. [ADR-0019](0019-online-payments.md) replaced the webhook signature with mutual TLS, and [ADR-0020](0020-mercado-pago-as-payment-provider.md) brought the signature back
 
 ## Context
 
