@@ -21,7 +21,9 @@ public record PaymentSettings(
     public enum Provider {
         NONE,
         /** Pretends to be a provider, for development and tests. Refused in production. */
-        FAKE
+        FAKE,
+        /** Real payments, or test ones with a test access token (ADR-0020). */
+        MERCADO_PAGO
     }
 
     public PaymentSettings {

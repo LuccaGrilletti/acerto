@@ -24,7 +24,8 @@ logging:
   structured:
     format:
       console: ecs
-# Off until a real provider is integrated (ADR-0019). "fake" is refused at startup.
+# Off until Mercado Pago is ready for customers: webhook, privacy notice and a real payment tried
+# (ADR-0020). "fake" is refused at startup.
 acerto:
   payments:
     provider: none

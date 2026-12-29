@@ -77,9 +77,13 @@ acerto:
       debt-limit: 300.00
   # Online payments (ADR-0019).
   payments:
-    # "fake" confirms payments of up to R$ 10 by itself and moves no money; "none" turns them off.
+    # "fake" confirms payments of up to R$ 10 by itself and moves no money; "mercado-pago" creates
+    # them at Mercado Pago (ADR-0020); "none" turns them off.
     provider: fake
-    # How long a Pix can be paid after the customer creates it.
+    mercado-pago:
+      # Set it through the environment (ACERTO_PAYMENTS_MERCADOPAGO_ACCESSTOKEN), never in this file.
+      access-token:
+    # How long a Pix can be paid after the customer creates it. Mercado Pago takes 30 minutes to 30 days.
     pix-validity: 30m
     # Payments one customer may leave waiting at the same time.
     max-open-per-client: 3
