@@ -29,7 +29,8 @@
 	<properties>
 		<java.version>25</java.version>
 		<!-- Browser tests need Chrome, so they run on their own: ./mvnw test -Pbrowser. -->
-		<excludedGroups>browser</excludedGroups>
+		<!-- The Mercado Pago tests need its test environment and a token: ./mvnw test -Pmercado-pago. -->
+		<excludedGroups>browser,mercado-pago</excludedGroups>
 	</properties>
 	<dependencies>
 
@@ -177,6 +178,14 @@
 			<id>browser</id>
 			<properties>
 				<groups>browser</groups>
+				<excludedGroups/>
+			</properties>
+		</profile>
+		<!-- Only the tests that call Mercado Pago's test environment. -->
+		<profile>
+			<id>mercado-pago</id>
+			<properties>
+				<groups>mercado-pago</groups>
 				<excludedGroups/>
 			</properties>
 		</profile>
