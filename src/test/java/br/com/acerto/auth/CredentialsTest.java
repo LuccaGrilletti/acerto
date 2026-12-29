@@ -31,11 +31,13 @@ class CredentialsTest {
     }
 
     @Test
-    @DisplayName("Rejects an e-mail longer than the column")
+    @DisplayName("Accepts an e-mail of 128 characters, the most Mercado Pago takes, and rejects a longer one")
     void rejectsLongEmail() {
-        String email = "a".repeat(Credentials.EMAIL_MAX_LENGTH) + "@example.com";
+        String longest = "a".repeat(116) + "@example.com";
 
-        assertThrows(IllegalArgumentException.class, () -> Credentials.normalizeEmail(email));
+        assertEquals(128, longest.length());
+        assertEquals(longest, Credentials.normalizeEmail(" " + longest + " "));
+        assertThrows(IllegalArgumentException.class, () -> Credentials.normalizeEmail("a" + longest));
     }
 
     @Test
