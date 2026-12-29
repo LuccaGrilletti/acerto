@@ -18,9 +18,10 @@ use, are:
 | Pix | 1.19% | 0.99% |
 | Credit card, one payment | 3.49%, received within 31 days | 4.98% at once, 4.49% in 14 days, 3.98% in 30 days |
 
-Mercado Pago is cheaper for Pix and dearer for cards. The family expects most
-payments to be Pix and accepts paying more to receive card payments at once,
-although nobody knows yet how many customers would pay by card.
+Mercado Pago is cheaper for Pix and dearer for cards. The project puts Pix first,
+in line with what its end users expect: most payments should be Pix, and receiving
+card payments at once is worth the higher rate. How many customers would pay by
+card is not known yet.
 
 Efí needs one API for Pix, another for cards, and mutual TLS in the reverse
 proxy for the webhook. Mercado Pago creates both kinds of payment through one
@@ -87,8 +88,8 @@ Negative:
 
 - Card payments cost more than with Efí. If cards become a large share, the rates
   should be compared again.
-- The customer's e-mail goes to a third party, which the privacy information
-  given to customers must say.
+- The customer's e-mail goes to a third party. The privacy and data use notice,
+  still to be built, must say so.
 - The payment date is an approximation.
 - `PaymentGateway` and the `online_payments` table must change: the order id, the
   payer's e-mail and a fixed validity.

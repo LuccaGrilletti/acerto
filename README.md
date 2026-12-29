@@ -113,6 +113,7 @@ Decisions and their trade-offs are recorded in [`docs/adr`](docs/adr):
 - [x] Production stack (image, PostgreSQL and Caddy with Docker Compose), smoke tested in CI
 - [ ] Push reminders before the deadline (Web Push)
 - [ ] Pix and credit card payments through Mercado Pago, Pix first (QR code, signed webhook, confirmation by querying the provider) ([ADR-0019](docs/adr/0019-online-payments.md), [ADR-0020](docs/adr/0020-mercado-pago-as-payment-provider.md))
+- [ ] Privacy and data use notice for customers, including the e-mail sent to Mercado Pago with each payment ([ADR-0020](docs/adr/0020-mercado-pago-as-payment-provider.md))
 - [ ] Deployment (planned: AWS Lightsail with Docker Compose, daily `pg_dump` backups to S3)
 - [ ] Event sourcing experiment with Axon Framework (separate branch)
 
