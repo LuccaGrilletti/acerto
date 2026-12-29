@@ -1,7 +1,7 @@
 # 19. Online payments: Pix first, confirmed by asking the provider
 
 - Date: 2026-12-28
-- Status: Accepted
+- Status: Accepted. Efí replaced by Mercado Pago, and mutual TLS by a signature, in [ADR-0020](0020-mercado-pago-as-payment-provider.md)
 - Amends: [ADR-0003](0003-session-based-authentication.md) (how the payment webhook is authenticated)
 
 ## Context
