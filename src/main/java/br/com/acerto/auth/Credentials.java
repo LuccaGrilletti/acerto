@@ -11,7 +11,8 @@ import java.util.Locale;
  */
 public final class Credentials {
 
-    public static final int EMAIL_MAX_LENGTH = 254;
+    /** The most Mercado Pago takes for a payer's e-mail (ADR-0020), so every customer can pay online. */
+    public static final int EMAIL_MAX_LENGTH = 128;
     public static final int PASSWORD_MIN_LENGTH = 10;
     /** BCrypt only reads the first 72 bytes; longer passwords are refused instead of truncated. */
     public static final int PASSWORD_MAX_BYTES = 72;

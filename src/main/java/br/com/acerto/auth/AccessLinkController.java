@@ -72,7 +72,8 @@ class AccessLinkController {
             try {
                 Credentials.normalizeEmail(form.getEmail());
             } catch (IllegalArgumentException e) {
-                result.rejectValue("email", "invalid", "Informe um e-mail válido");
+                result.rejectValue("email", "invalid", "Informe um e-mail válido, com até "
+                        + Credentials.EMAIL_MAX_LENGTH + " caracteres");
             }
         }
         try {
