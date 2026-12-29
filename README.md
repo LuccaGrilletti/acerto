@@ -132,6 +132,8 @@ To run the tests, use `./mvnw test` (or `.\mvnw.cmd test`). Docker must be runni
 
 The browser tests run apart, with `./mvnw test -Pbrowser`: Playwright opens the running application in the Chrome installed on the machine, at phone size, and goes through the customer's order and the admin forms that depend on JavaScript. They need Docker too. axe checks the pages against WCAG 2.1 AA, in light and dark mode.
 
+The Mercado Pago tests also run apart, with `./mvnw test -Pmercado-pago`: they create and query Pix payments in its test environment, to check what the other tests take from the documentation. They read the access token from `ACERTO_PAYMENTS_MERCADOPAGO_ACCESSTOKEN` and stop before creating anything if it does not belong to a test user. CI does not run them.
+
 The Maven wrapper refuses a Maven download whose SHA-256 differs from `distributionSha256Sum` in `.mvn/wrapper/maven-wrapper.properties`. Dependabot updates the hash together with the Maven version and rewrites that file without comments, so keep notes about it here. On Linux and macOS the wrapper needs `unzip`: without it, it downloads the `.tar.gz` instead, which fails the check made for the `.zip`.
 
 The compose file exposes Postgres on host port **5433** (to avoid clashing with a local Postgres on 5432). Flyway applies the migrations on startup.
